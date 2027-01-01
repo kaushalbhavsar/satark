@@ -142,6 +142,10 @@ class _Generator:
                 minutes=30,
                 serial=serial,
             )
+            if self.random.random() < 0.05:  # a portable program
+                program = f"E:\\{self.random.choice(_PROGRAMS)}"
+                time = begin + timedelta(minutes=10)
+                self._log(time, computer, "Application Started", who, program)
         logout = login + timedelta(hours=hours, minutes=self.random.randint(0, 20))
         self._log(logout, computer, "Logout", who, "Interactive logoff")
         if self.random.random() < 0.01:  # finishing something late in the evening

@@ -50,9 +50,10 @@ class RiskKind(StrEnum):
     BLOCKED_PROGRAM = "blocked_program"
     PROGRAM_FROM_USB = "program_from_usb"
     CONFIDENTIAL_TO_USB = "confidential_to_usb"
+    SHARED_DISK = "shared_disk"  # only used for shared disks, never for one event
 
 
-# Everything except the last two is in the published matrix.
+# Everything except the last three is in the published matrix.
 DEFAULT_SCORES = {
     RiskKind.FILE_ACCESS: 15.0,
     RiskKind.PROGRAM: 15.0,
@@ -65,6 +66,7 @@ DEFAULT_SCORES = {
     RiskKind.BLOCKED_PROGRAM: 100.0,
     RiskKind.PROGRAM_FROM_USB: 100.0,
     RiskKind.CONFIDENTIAL_TO_USB: 100.0,
+    RiskKind.SHARED_DISK: 100.0,
 }
 
 LABELS = {
@@ -79,6 +81,7 @@ LABELS = {
     RiskKind.BLOCKED_PROGRAM: "Ran a blocked program",
     RiskKind.PROGRAM_FROM_USB: "Ran a program from a USB disk",
     RiskKind.CONFIDENTIAL_TO_USB: "Copied confidential files to USB",
+    RiskKind.SHARED_DISK: "Two people used the same USB disk",
 }
 
 _FILES = {
@@ -112,6 +115,22 @@ def load_policy(path: Path) -> RiskPolicy:
     if any(not 0 <= score <= 100 for score in policy.scores.values()):
         raise ValueError("scores must be between 0 and 100")
     return policy
+
+
+@dataclass(frozen=True)
+class ScoredEvent:
+    """An event with its highest-scoring kind, and the USB disk it used if known."""
+
+    event: Event
+    actor: str
+    kind: RiskKind
+    note: str
+    disk: str
+
+    @property
+    def day(self) -> date:
+        """The UTC day of the event."""
+        return self.event.timestamp.astimezone(UTC).date()
 
 
 @dataclass(frozen=True)
@@ -170,16 +189,25 @@ class _Classifier:
         self.registered = {disk.lower() for disk in policy.registered_disks}
         self.disks: dict[str, str] = {}  # disk to the first person who used it
         self.known: defaultdict[str, set[str]] = defaultdict(set)
-        self.mounted: defaultdict[str, set[str]] = defaultdict(set)
+        # Disk serial, or an empty string, by drive letter for each computer.
+        self.mounted: defaultdict[str, dict[str, str]] = defaultdict(dict)
         self.sign_ins: defaultdict[str, Counter[int]] = defaultdict(Counter)
 
-    def classify(self, event: Event, actor: str) -> tuple[RiskKind, str] | None:
-        """Return the highest-scoring kind and a note, or None for unscored events."""
+    def classify(self, event: Event, actor: str) -> ScoredEvent | None:
+        """Return the event with its highest-scoring kind, or None for unscored events."""
         kinds = dict(self._kinds(event, actor))
         if not kinds:
             return None
         kind = max(kinds, key=self.policy.score)
-        return kind, kinds[kind]
+        disk = self._serial(event)
+        if not disk and event.category is not EventCategory.USB_INSERTION:
+            drive = (event.target or "")[:2].upper()
+            disk = self.mounted[event.host or ""].get(drive, "")
+        return ScoredEvent(event, actor, kind, kinds[kind], disk)
+
+    @staticmethod
+    def _serial(event: Event) -> str:
+        return str(event.attributes.get("device") or "").lower()
 
     def _kinds(self, event: Event, actor: str) -> Iterator[tuple[RiskKind, str]]:
         target = event.target or ""
@@ -206,12 +234,12 @@ class _Classifier:
         drives = self.mounted[event.host or ""]
         drive = str(event.attributes.get("drive") or "").upper()
         if event.category is EventCategory.USB_REMOVAL:
-            drives.discard(drive)
+            drives.pop(drive, None)
             return
         if drive:
-            drives.add(drive)
+            drives[drive] = self._serial(event)
         yield RiskKind.USB_DISK, ""
-        disk = str(event.attributes.get("device") or "").lower()
+        disk = self._serial(event)
         if not disk:
             return
         owner = self.disks.setdefault(disk, actor)
@@ -242,23 +270,27 @@ class _Classifier:
         earlier[minute] += 1
 
 
-def assess(events: Sequence[Event], policy: RiskPolicy | None = None) -> list[EventRisk]:
+def classify(events: Sequence[Event], policy: RiskPolicy | None = None) -> list[ScoredEvent]:
+    """Score events one by one. Returns them in time order without the unscored ones."""
+    classifier = _Classifier(policy or RiskPolicy())
+    return [
+        scored
+        for event in sorted(events, key=lambda item: item.timestamp)
+        if event.attributes.get("count", 1) not in (0, "0")
+        and (scored := classifier.classify(event, event.actor or "unknown"))
+    ]
+
+
+def assess(scored: Sequence[ScoredEvent], policy: RiskPolicy | None = None) -> list[EventRisk]:
     """Return each person's riskiest period, for those with at least ``MIN_POINTS``."""
     policy = policy or RiskPolicy()
-    classifier = _Classifier(policy)
     history: dict[str, dict[date, dict[RiskKind, list[Event]]]] = {}
     notes: dict[tuple[str, date, RiskKind], str] = {}
-    for event in sorted(events, key=lambda item: item.timestamp):
-        if event.attributes.get("count", 1) in (0, "0"):
-            continue
-        actor = event.actor or "unknown"
-        found = classifier.classify(event, actor)
-        day = event.timestamp.astimezone(UTC).date()
-        if found:
-            kinds = history.setdefault(actor, {}).setdefault(day, {})
-            kinds.setdefault(found[0], []).append(event)
-            if found[1]:
-                notes.setdefault((actor, day, found[0]), found[1])
+    for item in scored:
+        kinds = history.setdefault(item.actor, {}).setdefault(item.day, {})
+        kinds.setdefault(item.kind, []).append(item.event)
+        if item.note:
+            notes.setdefault((item.actor, item.day, item.kind), item.note)
 
     result = []
     for actor, by_day in history.items():
@@ -269,13 +301,13 @@ def assess(events: Sequence[Event], policy: RiskPolicy | None = None) -> list[Ev
         total = sum(item.points for item in risks)
         if total < MIN_POINTS:
             continue
-        scored = {item.kind for item in risks}
+        risky = {item.kind for item in risks}
         days = tuple(
             RiskyDay(kind, tuple(found_events), notes.get((actor, day, kind), ""))
             for day, kinds in by_day.items()
             if first <= day <= last
             for kind, found_events in kinds.items()
-            if kind in scored
+            if kind in risky
         )
         result.append(EventRisk(actor, risks, days))
     return result

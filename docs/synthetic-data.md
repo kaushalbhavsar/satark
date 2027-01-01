@@ -47,28 +47,28 @@ serial number of the disk in `description`.
 
 Everyone else does ordinary work, with busy and quiet days, breaks, absences, and
 occasional use of a USB disk or a colleague's computer. Some of them handle
-confidential files, work late now and then, replace a disk, or borrow one.
+confidential files, work late now and then, replace a disk, borrow one, or
+run a portable program from it.
 
 ## What the detector finds today
 
-Thirty datasets with the default size (seeds 11 to 40), which were not used while the
-detector was being developed. "Elevated" means a risk of 0.7 or more because of activity
-during the scenario. "Before" is the same data without event risk and with file volume
-at medium severity.
+Thirty datasets with the default size (seeds 41 to 70), which were not used while the
+detector was being developed. "Elevated" means a risk of 0.7 or more for someone with
+unusual activity during the scenario.
 
-| Scenario | Elevated | Before |
-| --- | --- | --- |
-| `usb_theft` | 30 of 30 | 30 of 30 |
-| `after_hours_theft` | 30 of 30 | 30 of 30 |
-| `slow_theft` | 30 of 30 | 12 of 30 |
-| `shared_usb` | 1 of 60 people | 2 of 60 people |
-| `busy_day` (harmless) | 30 of 30 | 30 of 30 |
-| `night_shift` (harmless) | 2 of 30 | 16 of 30 |
-| Ordinary people | 41 of 390 | 259 of 390 |
+| Scenario | Elevated |
+| --- | --- |
+| `usb_theft` | 30 of 30 |
+| `after_hours_theft` | 30 of 30 |
+| `slow_theft` | 30 of 30 |
+| `shared_usb` | 58 of 60 people |
+| `busy_day` (harmless) | 30 of 30 |
+| `night_shift` (harmless) | 7 of 30 |
+| Ordinary people | 40 of 390 |
 
-- Shared disks are still missed: the risky events appear in the report for only 11 of
-  the 60 people, and almost always below the elevated threshold.
-- Of the 41 ordinary people, 36 are there because of file volume.
+- The shared disk score alone is elevated for 29 of the 30 pairs, but most are close to
+  the threshold. It also reported 19 pairs who were not planted, all below the threshold.
+- Of the 40 ordinary people, 33 are there because of file volume.
 - Most people still appear in the report with something unusual below the threshold.
 
 These figures describe simulated behavior. They show where the detector is weak,

@@ -9,7 +9,13 @@ from pathlib import Path
 from satark.core.config import SatarkSettings, load_settings
 from satark.core.engine import AnalysisEngine
 from satark.core.models.finding import Finding
-from satark.plugins.insider import EVENT_RISK_RULE, InsiderThreatPlugin, Signal, SignalHour
+from satark.plugins.insider import (
+    EVENT_RISK_RULE,
+    SHARED_DISK_RULE,
+    InsiderThreatPlugin,
+    Signal,
+    SignalHour,
+)
 from satark.plugins.insider.event_risk import RiskPolicy
 from satark.scan.sources import SourceFile, find_files, load_file
 from satark.scoring.prioritization import prioritize
@@ -40,6 +46,16 @@ class RiskyEvent:
 
 
 @dataclass(frozen=True)
+class SharedDiskStep:
+    """One step in the story of a USB disk that two people used."""
+
+    time: datetime
+    person: str
+    label: str
+    example: str
+
+
+@dataclass(frozen=True)
 class Person:
     """A person with at least one finding, and the activity behind it."""
 
@@ -47,6 +63,7 @@ class Person:
     findings: list[Finding]
     unusual_hours: list[UnusualHour]
     risky_events: list[RiskyEvent]
+    shared_disks: list[tuple[str, list[SharedDiskStep]]]  # other person, steps
     hosts: list[str]
     activity: list[tuple[Signal, list[SignalHour]]]
     elevated: bool
@@ -60,6 +77,9 @@ class Person:
     def reason(self) -> tuple[datetime, str]:
         """When and why this person ranks where they do, from their riskiest finding."""
         top = max(self.findings, key=lambda finding: finding.score.value)
+        if top.detection.rule_id == SHARED_DISK_RULE:
+            step = top.detection.evidence[0].details
+            return datetime.fromisoformat(step["time"]), f"Shared a USB disk with {step['other']}"
         if top.detection.rule_id == EVENT_RISK_RULE:
             kind = top.score.factors[0].name
             details = [e.details for e in top.detection.evidence if e.details["kind"] == kind]
@@ -137,6 +157,7 @@ def scan(
             findings=findings,
             unusual_hours=_unusual_hours(findings, signals),
             risky_events=_risky_events(findings),
+            shared_disks=_shared_disks(findings),
             hosts=sorted(hosts[name]),
             activity=[
                 (s, activity[name][s.rule_id])
@@ -179,4 +200,23 @@ def _risky_events(findings: list[Finding]) -> list[RiskyEvent]:
         for finding in findings
         if finding.detection.rule_id == EVENT_RISK_RULE
         for item in finding.detection.evidence
+    ]
+
+
+def _shared_disks(findings: list[Finding]) -> list[tuple[str, list[SharedDiskStep]]]:
+    return [
+        (
+            finding.detection.evidence[0].details["other"],
+            [
+                SharedDiskStep(
+                    time=datetime.fromisoformat(item.details["time"]),
+                    person=item.details["person"],
+                    label=item.details["label"],
+                    example=item.details["example"],
+                )
+                for item in finding.detection.evidence
+            ],
+        )
+        for finding in findings
+        if finding.detection.rule_id == SHARED_DISK_RULE
     ]

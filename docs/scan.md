@@ -47,7 +47,8 @@ Accounts are not linked across sources: `alice` in Windows and
 ## Reading the report
 
 - **Who to look at first** ranks people by their highest risk score.
-- **Evidence** shows each person's [risky events](plugins/insider.md#event-risk),
+- **Evidence** shows any [USB disk shared](plugins/insider.md#shared-usb-disks) with
+  someone else, each person's [risky events](plugins/insider.md#event-risk),
   their activity over the whole scan, the unusual hours with the usual level beside them, and how the score was calculated.
 - **What was scanned** lists every file and anything that was skipped.
 

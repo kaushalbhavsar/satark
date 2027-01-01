@@ -14,7 +14,7 @@ from jinja2 import Environment, StrictUndefined
 from markupsafe import Markup
 
 from satark import __version__
-from satark.plugins.insider import BASE_RISK, EVENT_RISK_RULE, Signal, SignalHour
+from satark.plugins.insider import BASE_RISK, EVENT_RISK_RULE, SHARED_DISK_RULE, Signal, SignalHour
 from satark.scan import Person, ScanResult
 from satark.scan.sources import SourceFile
 
@@ -70,7 +70,7 @@ def render_report(result: ScanResult) -> str:
         elevated=sum(person.elevated for person in result.people),
         max_hours=MAX_HOURS,
         base_risk=BASE_RISK,
-        event_rule=EVENT_RISK_RULE,
+        point_rules=(EVENT_RISK_RULE, SHARED_DISK_RULE),
         max_events=MAX_EVENTS,
         script=Markup(script),  # a packaged file, never log content
         script_digest=digest,

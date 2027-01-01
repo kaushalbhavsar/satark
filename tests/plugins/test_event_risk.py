@@ -9,7 +9,13 @@ import pytest
 from satark.core.events import Event, EventCategory
 from satark.core.plugin import PluginContext
 from satark.plugins.insider import EVENT_RISK_RULE, InsiderThreatPlugin
-from satark.plugins.insider.event_risk import RiskKind, RiskPolicy, assess, load_policy
+from satark.plugins.insider.event_risk import EventRisk, RiskKind, RiskPolicy, classify, load_policy
+from satark.plugins.insider.event_risk import assess as assess_scored
+
+
+def assess(events: list[Event], policy: RiskPolicy | None = None) -> list[EventRisk]:
+    return assess_scored(classify(events, policy), policy)
+
 
 SECRET = "D:\\Confidential\\plan.docx"
 

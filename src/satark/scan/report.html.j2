@@ -103,6 +103,19 @@ No unusual activity found
 {% if person.hosts %}
 <p class="small muted wrap">On {{ person.hosts[:5] | join(", ") }}{% if person.hosts | length > 5 %} and {{ person.hosts | length - 5 }} more{% endif %}</p>
 {% endif %}
+{% for other, steps in person.shared_disks %}
+<h4>USB disk shared with {{ other }}</h4>
+<div class="scroll"><table>
+<thead><tr><th>Time (UTC)</th><th>Person</th><th>Activity</th><th>Detail</th></tr></thead>
+<tbody>
+{% for step in steps[:max_events] %}
+<tr><td>{{ step.time | when }}</td><td class="wrap">{{ step.person }}</td><td>{{ step.label }}</td><td class="wrap">{{ step.example }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% if steps | length > max_events %}
+<p class="small muted" style="margin-top:8px">{{ steps | length - max_events }} later steps are not shown.</p>
+{% endif %}
+{% endfor %}
 {% if person.risky_events %}
 <h4>Risky events</h4>
 <div class="scroll"><table>
@@ -155,14 +168,14 @@ No unusual activity found
 {% for finding in person.findings %}
 <h4>{{ finding.detection.title }}: {{ "%.2f" | format(finding.score.value) }}</h4>
 <table><tbody>
-{% if finding.detection.rule_id != event_rule %}
+{% if finding.detection.rule_id not in point_rules %}
 <tr><td>Starting value</td><td class="n">{{ "%+.2f" | format(base_risk) }}</td></tr>
 {% endif %}
 {% for factor in finding.score.factors %}
 <tr><td>{{ factor.description }}</td><td class="n">{{ "%+.2f" | format(factor.contribution) }}</td></tr>
 {% endfor %}
 </tbody></table>
-<p class="small muted" style="margin-top:8px">{{ finding.score.reasoning if finding.detection.rule_id == event_rule else 'The total is capped at 1.' }}{% for ref in finding.score.references %} Related ATT&amp;CK technique: {{ ref.identifier }} {{ ref.name }}.{% endfor %}</p>
+<p class="small muted" style="margin-top:8px">{{ finding.score.reasoning if finding.detection.rule_id in point_rules else 'The total is capped at 1.' }}{% for ref in finding.score.references %} Related ATT&amp;CK technique: {{ ref.identifier }} {{ ref.name }}.{% endfor %}</p>
 {% endfor %}
 </details>
 </section>

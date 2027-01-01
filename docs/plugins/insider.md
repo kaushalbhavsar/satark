@@ -89,10 +89,12 @@ people do instead of how much. Each event gets the highest score it matches:
 | Ran a blocked program | `blocked_program` | 100 |
 | Ran a program from a USB disk | `program_from_usb` | 100 |
 | Copied a confidential file to USB | `confidential_to_usb` | 100 |
+| Two people used the same USB disk | `shared_disk` | 100 |
 
 The first nine come from the threat score matrix in the
 [original research](../research/origins.md), which rates events with the DREAD
-framework. The last two are additions. The matrix also scores new and unrecognized
+framework. The last three are additions, and
+`shared_disk` is only used for [shared disks](#shared-usb-disks). The matrix also scores new and unrecognized
 networks, which SATARK does not collect yet.
 
 Two things differ from the research:
@@ -114,6 +116,26 @@ within two hours of it, so repeated late sign-ins soon become usual. A file is c
 
 A person's first five active days are never scored, and anything risky in their early
 history becomes part of what is usual for them.
+
+### Shared USB disks
+
+Two people can each do something minor that matters together: one copies confidential
+files to a disk, and another then uses that disk. SATARK follows each disk by its serial
+number and reports both people, with the steps of the exchange in order, when:
+
+- a disk changes hands within 14 days, and
+- the first person had put confidential files on it, or the second person opened
+  confidential files or ran a program from it.
+
+Borrowing a disk for ordinary files is not reported. The points are the sum of
+`shared_disk`, `new_usb_disk` when the second person had never used the disk, and each
+kind of risky event in the exchange. Except for `new_usb_disk`, each is reduced by how
+often the person did the same before, so regular sharing soon stops counting. All parts
+together come to about 0.72, just above the default threshold; an exchange with only
+one risky side stays below it.
+
+This needs logs that show the disk's serial number and drive letter, which today means
+HMON logs. Copies made on a computer without logs are not seen.
 
 ### Your own policy
 

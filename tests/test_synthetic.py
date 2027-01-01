@@ -13,6 +13,7 @@ from satark.core.cli.app import app
 from satark.core.events import EventCategory
 from satark.ingestion.hmon import hmon_to_event, is_hmon_record
 from satark.scan import scan
+from satark.scan.report import render_report
 from satark.scan.sources import load_file
 from satark.synthetic import Dataset, generate, write_dataset
 
@@ -121,6 +122,20 @@ def test_scan_reads_everything_and_finds_bulk_copying(dataset: Dataset, tmp_path
                 and label.start - timedelta(hours=1) < hour.start <= label.end
                 for hour in person.unusual_hours
             )
+
+
+def test_scan_tells_the_shared_disk_story(dataset: Dataset, tmp_path: Path) -> None:
+    write_dataset(dataset, tmp_path / "out")
+    users = [label.user for label in dataset.labels if label.scenario == "shared_usb"]
+
+    result = scan(tmp_path / "out" / "logs")
+    html = render_report(result)
+
+    for user, other in (users, reversed(users)):
+        person = next(p for p in result.people if p.name == user)
+        steps = dict(person.shared_disks)[other]
+        assert {step.person for step in steps} == set(users)
+        assert f"USB disk shared with {other}" in html
 
 
 def test_generate_command(tmp_path: Path) -> None:

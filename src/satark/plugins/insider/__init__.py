@@ -35,8 +35,10 @@ from satark.plugins.insider.event_risk import (
     RiskKind,
     RiskPolicy,
     assess,
+    classify,
     event_risk,
 )
+from satark.plugins.insider.shared_disk import SharedDisk, find_shared_disks
 from satark.scoring.confidence import evidence_confidence
 from satark.scoring.risk import aggregate_score
 from satark.timeseries import build_time_series
@@ -44,6 +46,7 @@ from satark.timeseries import build_time_series
 # Every insider score starts here before its factors are added.
 BASE_RISK = 0.1
 EVENT_RISK_RULE = "insider.event_risk"
+SHARED_DISK_RULE = "insider.shared_disk"
 _USB_KINDS = {
     RiskKind.USB_DISK,
     RiskKind.NEW_USB_DISK,
@@ -354,8 +357,32 @@ class InsiderThreatPlugin(Plugin):
                 spikes = self._find_spikes(hours, signal.threshold, signal.min_activity)
                 if spikes:
                     detections.append(self._detection(actor, signal, hours, spikes))
-        detections.extend(self._event_risk(risk) for risk in assess(events, self.policy))
+        scored = classify(events, self.policy)
+        detections.extend(self._event_risk(risk) for risk in assess(scored, self.policy))
+        for shared in find_shared_disks(scored, self.policy):
+            # Both people need a look, so each gets the whole story.
+            detections.append(self._shared_disk(shared, shared.giver, shared.receiver))
+            detections.append(self._shared_disk(shared, shared.receiver, shared.giver))
         return detections
+
+    def _shared_disk(self, shared: SharedDisk, actor: str, other: str) -> Detection:
+        """Build one person's detection for a disk that two people used."""
+        risk = event_risk(shared.total)
+        technique = self._attack.get("T1052.001")
+        return Detection(
+            plugin=self.meta.name,
+            rule_id=SHARED_DISK_RULE,
+            title=f"USB disk shared by {shared.giver} and {shared.receiver}",
+            description=(
+                f"'{shared.receiver}' used USB disk {shared.disk} "
+                f"after '{shared.giver}' had used it."
+            ),
+            severity=DetectionSeverity.HIGH if risk >= 0.7 else DetectionSeverity.MEDIUM,
+            event_ids=[use.event.id for use in shared.events],
+            evidence=_shared_disk_evidence(shared, actor, other),
+            knowledge=[technique.as_reference()] if technique else [],
+            tags=["insider", "usb", "shared-disk"],
+        )
 
     def _event_risk(self, risk: EventRisk) -> Detection:
         """Build one detection for a person's riskiest period."""
@@ -429,7 +456,7 @@ class InsiderThreatPlugin(Plugin):
         events: Sequence[Event],
         context: PluginContext,
     ) -> ScoreBreakdown:
-        if detection.rule_id == EVENT_RISK_RULE:
+        if detection.rule_id in (EVENT_RISK_RULE, SHARED_DISK_RULE):
             return self._event_score(detection)
         # 0.25 at the detection threshold, rising to 0.5 at twice the threshold.
         peak = max(
@@ -479,20 +506,16 @@ class InsiderThreatPlugin(Plugin):
 
     def _event_score(self, detection: Detection) -> ScoreBreakdown:
         """Split the risk between the kinds of activity in proportion to their points."""
-        kinds = {item.details["kind"]: item.details for item in detection.evidence}
-        points = sum(float(details["kind_points"]) for details in kinds.values())
+        kinds: dict[str, dict[str, Any]] = detection.evidence[0].details["kinds"]
+        points = sum(kind["points"] for kind in kinds.values())
         risk = event_risk(points)
         factors = [
             ScoreFactor(
-                name=kind,
-                contribution=risk * float(details["kind_points"]) / points,
-                description=(
-                    f"{details['label']} on {details['kind_days']} day(s), "
-                    f"up to {details['kind_expected']:.1f} is usual: "
-                    f"{details['kind_points']:.0f} points"
-                ),
+                name=name,
+                contribution=risk * kind["points"] / points if points else 0.0,
+                description=f"{kind['text']}: {kind['points']:.0f} points",
             )
-            for kind, details in kinds.items()
+            for name, kind in kinds.items()
         ]
         factors.sort(key=lambda factor: -factor.contribution)
         return aggregate_score(
@@ -534,10 +557,18 @@ class InsiderThreatPlugin(Plugin):
 
 def _event_evidence(risk: EventRisk) -> list[Evidence]:
     """One evidence item per kind of activity per day."""
-    totals = {item.kind: item for item in risk.kinds}
+    kinds = {
+        item.kind.value: {
+            "points": item.points,
+            "text": (
+                f"{LABELS[item.kind]} on {item.days} day(s), " f"up to {item.expected:.1f} is usual"
+            ),
+        }
+        for item in risk.kinds
+    }
     result = []
     for day in risk.days:
-        first, total = day.events[0], totals[day.kind]
+        first = day.events[0]
         time = first.timestamp.astimezone(UTC)
         example = first.target or ""
         details = {
@@ -548,9 +579,7 @@ def _event_evidence(risk: EventRisk) -> list[Evidence]:
             "count": len(day.events),
             "example": example,
             "note": day.note,
-            "kind_days": total.days,
-            "kind_expected": total.expected,
-            "kind_points": total.points,
+            "kinds": kinds,
         }
         summary = f"{time.isoformat()}: {LABELS[day.kind]} ({len(day.events)})"
         for extra in (example, day.note):
@@ -561,6 +590,38 @@ def _event_evidence(risk: EventRisk) -> list[Evidence]:
                 summary=summary,
                 source_event_id=str(first.id),
                 details=details,
+                weight=0.8,
+            )
+        )
+    return result
+
+
+def _shared_disk_evidence(shared: SharedDisk, actor: str, other: str) -> list[Evidence]:
+    """The steps of a handover in time order."""
+    kinds = {
+        kind.value: {"points": points, "text": LABELS[kind]}
+        for kind, points in shared.points.items()
+    }
+    result = []
+    for use in shared.events:
+        time = use.event.timestamp.astimezone(UTC).isoformat()
+        example = use.event.target or ""
+        result.append(
+            Evidence(
+                kind=EvidenceKind.BEHAVIORAL,
+                summary=f"{time}: {use.actor}: {LABELS[use.kind]}, {example}",
+                source_event_id=str(use.event.id),
+                details={
+                    "actor": actor,
+                    "other": other,
+                    "disk": shared.disk,
+                    "person": use.actor,
+                    "kind": use.kind.value,
+                    "label": LABELS[use.kind],
+                    "time": time,
+                    "example": example,
+                    "kinds": kinds,
+                },
                 weight=0.8,
             )
         )
