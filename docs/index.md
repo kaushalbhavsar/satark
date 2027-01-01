@@ -1,7 +1,8 @@
 # SATARK Documentation
 
 SATARK (Scalable Automated Technology for Analysis and Ranking of Known Threats)
-is a Python framework for building security analytics that an analyst can inspect.
+finds unusual and risky activity by insiders in your logs, and is a Python framework
+for building security analytics that an analyst can inspect.
 It provides a shared event schema, plugin lifecycle, evidence model, transparent
 risk scoring, knowledge references, lightweight graph utilities, and an optional
 AI layer for writing assistance.
@@ -34,7 +35,8 @@ Plugins own normalization and detection behavior; the core runs them consistentl
 | Area | Current capability | Maturity |
 | --- | --- | --- |
 | Event ingestion and storage | Canonical Pydantic events; memory and JSONL stores | Usable for research/prototypes |
-| Insider analytics | Per-actor USB and file-activity spikes | Implemented |
+| Log scanning | Seven log formats, ranked people, offline HTML report | Implemented |
+| Insider analytics | Activity spikes, event risk, and shared USB disks | Implemented; tested on simulated data |
 | LSTM anomaly detection | Optional sequence model with baseline calibration | Experimental |
 | Malware, phishing, web, email, cloud, identity | Category/tag heuristics | Extension scaffolding |
 | Scoring and explanations | Factors, evidence, confidence, knowledge references | Implemented |
