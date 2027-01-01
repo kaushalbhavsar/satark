@@ -14,12 +14,42 @@ scoring directly by the engine).
 
 from __future__ import annotations
 
+import re
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
+
+# Epoch values at or above this are milliseconds; as seconds it is the year 5138.
+_EPOCH_MILLIS_CUTOFF = 1e11
+
+
+def parse_timestamp(value: Any) -> datetime:
+    """Parse a datetime, ISO-8601 string, or epoch value into an aware datetime.
+
+    Values without a timezone are treated as UTC. Numeric epochs (including
+    digit-only strings) may be seconds or milliseconds. Anything else raises
+    ``ValueError`` so that bad times are never silently replaced.
+    """
+    if isinstance(value, datetime):
+        parsed = value
+    elif isinstance(value, (int, float)) and not isinstance(value, bool):
+        seconds = value / 1000 if abs(value) >= _EPOCH_MILLIS_CUTOFF else value
+        try:
+            return datetime.fromtimestamp(seconds, tz=UTC)
+        except (OverflowError, OSError, ValueError) as exc:
+            raise ValueError(f"Invalid epoch timestamp: {value!r}") from exc
+    else:
+        text = str(value).strip() if value is not None else ""
+        if re.fullmatch(r"-?\d{9,13}(\.\d+)?", text):
+            return parse_timestamp(float(text))
+        try:
+            parsed = datetime.fromisoformat(text)
+        except ValueError as exc:
+            raise ValueError(f"Invalid timestamp: {value!r}") from exc
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
 
 
 class EventCategory(StrEnum):

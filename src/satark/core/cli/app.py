@@ -43,10 +43,12 @@ def list_plugins() -> None:
     table = Table(title="Built-in Plugins")
     table.add_column("Name")
     table.add_column("Domain")
+    table.add_column("Status")
     table.add_column("Description")
     for name in builtin_plugins():
         plugin = create_plugin(name)
-        table.add_row(plugin.meta.name, plugin.meta.domain, plugin.meta.description)
+        status = "experimental" if plugin.meta.experimental else "supported"
+        table.add_row(plugin.meta.name, plugin.meta.domain, status, plugin.meta.description)
     console.print(table)
 
 
@@ -55,28 +57,54 @@ def analyze(
     plugin: Annotated[str, typer.Option("--plugin", "-p", help="Plugin to run")] = "insider",
     data: Annotated[
         Path | None,
-        typer.Option("--data", "-d", help="CSV or JSONL of raw records"),
+        typer.Option(
+            "--data",
+            "-d",
+            exists=True,
+            dir_okay=False,
+            help="CSV, JSON, or JSONL of raw records",
+        ),
     ] = None,
     threshold: Annotated[
-        float,
-        typer.Option("--threshold", "-t", help="Elevated risk threshold"),
-    ] = 0.7,
-    explain: Annotated[bool, typer.Option("--explain", help="Print why-malicious answers")] = True,
+        float | None,
+        typer.Option(
+            "--threshold",
+            "-t",
+            min=0.0,
+            max=1.0,
+            help="Elevated risk threshold [default: SATARK_RISK_THRESHOLD or 0.7]",
+        ),
+    ] = None,
+    explain: Annotated[
+        bool, typer.Option("--explain/--no-explain", help="Print why-malicious answers")
+    ] = True,
 ) -> None:
     """Run analysis with a plugin against optional input data."""
-    settings = load_settings(risk_threshold=threshold)
+    if plugin not in builtin_plugins():
+        available = ", ".join(builtin_plugins())
+        raise typer.BadParameter(
+            f"Unknown plugin '{plugin}'. Available: {available}", param_hint="--plugin"
+        )
+    settings = load_settings() if threshold is None else load_settings(risk_threshold=threshold)
     engine = AnalysisEngine(plugins=[create_plugin(plugin)], settings=settings)
+
+    meta = engine.get_plugin(plugin).meta
+    if meta.experimental:
+        console.print(
+            f"[yellow]'{plugin}' is experimental: it only matches pre-tagged events.[/yellow]"
+        )
 
     if data is None:
         console.print("[yellow]No data provided; showing plugin metadata only.[/yellow]")
-        meta = engine.get_plugin(plugin).meta
         console.print(f"{meta.name} v{meta.version} — {meta.description}")
         raise typer.Exit(code=0)
 
-    records = _load_records(data)
     context = PluginContext(config={"data_path": str(data)})
-    events = engine.ingest_raw(plugin, records, context)
-    result = engine.analyze(plugin_name=plugin, events=events, context=context)
+    try:
+        events = engine.ingest_raw(plugin, _load_records(data), context)
+        result = engine.analyze(plugin_name=plugin, events=events, context=context)
+    except ValueError as exc:  # includes JSON decoding and event validation errors
+        raise typer.BadParameter(f"Could not read {data}: {exc}", param_hint="--data") from exc
     findings = prioritize(result.findings)
 
     table = Table(title=f"Findings ({plugin})")
@@ -94,7 +122,7 @@ def analyze(
     console.print(table)
     console.print(
         f"Processed {result.events_processed} events; "
-        f"{len(result.elevated)} elevated (threshold={threshold})."
+        f"{len(result.elevated)} elevated (threshold={settings.risk_threshold:g})."
     )
 
     if explain:
@@ -118,7 +146,11 @@ def explain_finding(
 
 def _load_records(path: Path) -> list[dict[str, Any]]:
     if path.suffix.lower() == ".jsonl":
-        return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line]
+        return [
+            json.loads(line)
+            for line in path.read_text(encoding="utf-8").splitlines()
+            if line.strip()
+        ]
     if path.suffix.lower() == ".json":
         payload = json.loads(path.read_text(encoding="utf-8"))
         if isinstance(payload, list):

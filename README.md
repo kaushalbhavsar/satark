@@ -2,7 +2,9 @@
 
 **Scalable Automated Technology for Analysis and Ranking of Known Threats**
 
-SATARK is an open-source security analytics framework for building explainable detection pipelines across insider threats, malware, phishing, cloud, identity, email, and web security.
+SATARK is an open-source security analytics framework focused on **explainable insider-threat detection**. It compares each person's activity with their own history and shows the evidence behind every score.
+
+The `insider` plugin is the supported detector. The malware, phishing, web, email, cloud, and identity plugins are **experimental** placeholders that only match events already tagged as suspicious.
 
 > Current status: **early open-source rebuild (alpha)**. APIs and packaging may change.
 
@@ -30,7 +32,7 @@ satark/
 
 ## Installation
 
-Requires Python 3.13+.
+Requires Python 3.12+.
 
 ```bash
 git clone https://github.com/kaushalbhavsar/satark.git

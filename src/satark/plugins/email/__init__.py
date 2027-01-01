@@ -14,7 +14,7 @@ class EmailPlugin(HeuristicDomainPlugin):
             domain="email",
             description="Email-borne threat signals",
             watched_categories={EventCategory.EMAIL_RECEIVED},
-            watched_tags={"email", "bEC", "spoof"},
+            watched_tags={"bec", "spoof"},
             rule_id="email.heuristic",
             title="Suspicious email activity",
             severity=DetectionSeverity.MEDIUM,

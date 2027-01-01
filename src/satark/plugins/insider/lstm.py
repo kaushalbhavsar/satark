@@ -249,7 +249,8 @@ class LstmInsiderDetector:
 
     def _transform(self, values: np.ndarray) -> np.ndarray:
         assert self._mean is not None and self._scale is not None
-        return (values - self._mean) / self._scale
+        scaled: np.ndarray = (values - self._mean) / self._scale
+        return scaled
 
 
 def _tensorflow() -> object:

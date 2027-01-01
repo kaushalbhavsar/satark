@@ -1,7 +1,7 @@
 # Phishing
 
 The `phishing` plugin is a heuristic scaffold. It produces one high-severity
-finding when an event is `email_received` or `web_request`, or has the tag
+finding when an event is `email_received` or `web_request` and has the tag
 `phishing` or `spearphish`.
 
 It does not inspect message headers, URLs, attachments, sender authentication,

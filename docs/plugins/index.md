@@ -21,10 +21,11 @@ an explanation.
 
 See [Plugin contract](../concepts/plugins.md) for the `collect → normalize → detect → score → explain` lifecycle and independence rules.
 
-## Current heuristic plugins
+## Experimental plugins
 
-The non-insider plugins share `HeuristicDomainPlugin`. They emit one detection
-when an event matches any configured category or tag, add evidence for each
+The non-insider plugins share `HeuristicDomainPlugin` and are marked
+`experimental`. They emit one detection when an event matches both a configured
+category and a configured tag, add evidence for each
 matched event, and produce a medium-confidence heuristic score. They do not
 parse vendor-native formats, correlate sequences, or inspect payload content.
 

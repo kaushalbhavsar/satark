@@ -25,22 +25,30 @@ detections = plugin.detect(events, PluginContext())
 
 ## Deterministic spike detector
 
-The framework-native detector groups events by `actor` and evaluates USB and
-file activity separately. For each actor, it uses all values except the latest
-as a baseline. The latest value is suspicious when it is at least the configured
-multiple of that baseline. The default multiple is `3.0` for both USB and file
-activity. If there is only one value, it is compared directly with the threshold.
+The detector adds up each actor's activity per hour (configurable with
+`interval`) and evaluates USB and file activity separately. File reads and
+writes are combined. Every bucket is compared with the median of that actor's
+earlier buckets, so input order does not matter and a spike is still reported
+when normal activity follows it.
 
-Wide input rows containing `usb_events`, `file_reads`, and `file_writes` become
-USB insertion, file-read, and file-write events. The detector combines reads
-and writes when evaluating file activity. USB detections are high severity and
-map to ATT&CK T1091 where available; file detections are medium severity and
-map to T1020.
+A bucket is suspicious when it reaches the configured multiple of its baseline,
+`3.0` by default for both signals. Baselines below one are treated as one. File
+activity must also reach `min_file_activity` (default `10`) so that a change
+from one file to three is ignored. Hours without any activity are not counted
+as zero.
 
-The score starts from `0.1`, adds an activity-volume factor up to `0.5`, and
-adds a severity factor. It is capped at `1.0`. This makes the score easy to
-trace, but it is a prioritization policy rather than a probability of insider
-malice.
+An actor's first bucket has no history and is never flagged. Supply earlier
+telemetry so that the period you care about has a baseline.
+
+Each actor gets at most one USB and one file detection, with one evidence item
+per suspicious bucket showing the observed value, baseline, and ratio. USB
+detections are high severity and map to ATT&CK T1091 where available; file
+detections are medium severity and map to T1020.
+
+The score starts from `0.1`, adds a baseline-deviation factor (`0.25` at the
+threshold, up to `0.5` at twice the threshold), and adds a severity factor. It
+is capped at `1.0`. This makes the score easy to trace, but it is a
+prioritization policy rather than a probability of insider malice.
 
 ```python
 from satark.plugins.insider import InsiderThreatPlugin
@@ -48,8 +56,8 @@ from satark.plugins.insider import InsiderThreatPlugin
 plugin = InsiderThreatPlugin(usb_spike_threshold=4.0, file_spike_threshold=2.5)
 ```
 
-Order matters: the latest event is the candidate spike. Sort records by
-timestamp before normalizing them if the source does not already do so.
+Every record needs a valid timestamp; a missing or unreadable one is an error.
+Timestamps without a timezone are treated as UTC.
 
 ## Optional LSTM anomaly evidence
 

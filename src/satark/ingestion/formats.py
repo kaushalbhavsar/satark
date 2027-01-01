@@ -7,6 +7,8 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
+from satark.core.events import parse_timestamp
+
 
 class ParseError(ValueError):
     """Raised when an input cannot be parsed as its declared format."""
@@ -46,6 +48,29 @@ def _key_values(value: str, *, delimiter: str | None = None) -> dict[str, str]:
     return {key: item for key, item in re.findall(r"(\S+?)=(.*?)(?=\s+\S+=|$)", value)}
 
 
+def _device_time(value: str | None) -> str | None:
+    """Convert CEF/LEEF epoch or 'MMM dd yyyy HH:mm:ss' times to ISO-8601.
+
+    Unrecognized values are returned unchanged for the caller to handle.
+    """
+    if not value:
+        return None
+    try:
+        return parse_timestamp(value).isoformat()
+    except ValueError:
+        pass
+    for pattern in ("%b %d %Y %H:%M:%S.%f", "%b %d %Y %H:%M:%S"):
+        try:
+            return (
+                datetime.strptime(value.removesuffix(" UTC"), pattern)
+                .replace(tzinfo=UTC)
+                .isoformat()
+            )
+        except ValueError:
+            continue
+    return value
+
+
 def parse_cef(line: str) -> dict[str, Any]:
     """Parse a CEF line into neutral fields, preserving extension key-values."""
     marker = line.find("CEF:")
@@ -70,7 +95,7 @@ def parse_cef(line: str) -> dict[str, Any]:
         "event_name": name,
         "severity": severity,
         "message": fields.get("msg") or name,
-        "timestamp": fields.get("rt") or fields.get("end"),
+        "timestamp": _device_time(fields.get("rt") or fields.get("end")),
         "host": fields.get("dhost") or fields.get("shost"),
         "user": fields.get("duser") or fields.get("suser"),
         "source_ip": fields.get("src"),
@@ -108,7 +133,7 @@ def parse_leef(line: str) -> dict[str, Any]:
         "event_name": fields.get("eventname") or event_id,
         "severity": fields.get("sev"),
         "message": fields.get("msg") or fields.get("eventname") or event_id,
-        "timestamp": fields.get("devTime") or fields.get("time"),
+        "timestamp": _device_time(fields.get("devTime") or fields.get("time")),
         "host": fields.get("dev") or fields.get("hostname"),
         "user": fields.get("usrName"),
         "source_ip": fields.get("src"),
@@ -117,9 +142,7 @@ def parse_leef(line: str) -> dict[str, Any]:
     }
 
 
-_RFC5424 = re.compile(
-    r"^(?:<(\d{1,3})>)?(\d+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.*)$"
-)
+_RFC5424 = re.compile(r"^(?:<(\d{1,3})>)?(\d+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.*)$")
 _RFC3164 = re.compile(
     r"^(?:<(\d{1,3})>)?([A-Z][a-z]{2}\s{1,2}\d{1,2}\s\d\d:\d\d:\d\d)\s+(\S+)\s+(.*)$"
 )
@@ -137,11 +160,11 @@ def parse_syslog(line: str, *, year: int | None = None) -> dict[str, Any]:
             line,
             "rfc5424",
             priority,
-            timestamp,
-            host,
-            app,
-            process,
-            message_id,
+            _nil(timestamp),
+            _nil(host),
+            _nil(app),
+            _nil(process),
+            _nil(message_id),
             message,
             structured,
             version,
@@ -150,9 +173,10 @@ def parse_syslog(line: str, *, year: int | None = None) -> dict[str, Any]:
     if not match_3164:
         raise ParseError("Input is not recognizable RFC 3164 or RFC 5424 syslog")
     priority, timestamp_text, host, message = match_3164.groups()
-    parsed = datetime.strptime(timestamp_text, "%b %d %H:%M:%S").replace(
-        year=year or datetime.now(UTC).year, tzinfo=UTC
-    )
+    # Parse with the year included so that Feb 29 is valid in leap years.
+    parsed = datetime.strptime(
+        f"{year or datetime.now(UTC).year} {timestamp_text}", "%Y %b %d %H:%M:%S"
+    ).replace(tzinfo=UTC)
     app, process = _legacy_tag(message)
     return _syslog_result(
         line,
@@ -169,18 +193,28 @@ def parse_syslog(line: str, *, year: int | None = None) -> dict[str, Any]:
     )
 
 
+_SD_PARAM = r'[^\s=\]"]+="(?:\\.|[^"\\])*"'
+_SD_BLOCK = re.compile(rf"\[([^\s\]]+)((?:\s+{_SD_PARAM})*)\s*\]")
+
+
 def _structured_data(value: str) -> tuple[dict[str, dict[str, str]], str]:
-    if value == "-":
-        return {}, ""
-    if not value.startswith("["):
-        return {}, value
-    blocks = re.findall(r"\[([^\]]+)\]", value)
-    end = value.rfind("]") + 1
+    """Split RFC 5424 structured data from the message that follows it."""
+    if value == "-" or value.startswith("- "):
+        return {}, value[2:]
     structured: dict[str, dict[str, str]] = {}
-    for block in blocks:
-        identifier, *pairs = block.split(" ")
-        structured[identifier] = _key_values(" ".join(pairs).replace('"', ""))
-    return structured, value[end:].lstrip()
+    position = 0
+    while block := _SD_BLOCK.match(value, position):
+        structured[block.group(1)] = {
+            key: re.sub(r'\\(["\\\]])', r"\1", item)
+            for key, item in re.findall(r'([^\s=]+)="((?:\\.|[^"\\])*)"', block.group(2))
+        }
+        position = block.end()
+    return structured, value[position:].lstrip()
+
+
+def _nil(value: str) -> str | None:
+    """RFC 5424 writes an absent header field as '-'."""
+    return None if value == "-" else value
 
 
 def _legacy_tag(message: str) -> tuple[str | None, str | None]:
@@ -192,8 +226,8 @@ def _syslog_result(
     raw: str,
     fmt: str,
     priority: str | None,
-    timestamp: str,
-    host: str,
+    timestamp: str | None,
+    host: str | None,
     app: str | None,
     process: str | None,
     message_id: str | None,

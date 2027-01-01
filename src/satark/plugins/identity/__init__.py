@@ -14,7 +14,7 @@ class IdentityPlugin(HeuristicDomainPlugin):
             domain="identity",
             description="Authentication anomalies and identity abuse",
             watched_categories={EventCategory.LOGIN, EventCategory.AUTHENTICATION},
-            watched_tags={"identity", "bruteforce", "mfa-bypass"},
+            watched_tags={"bruteforce", "mfa-bypass"},
             rule_id="identity.heuristic",
             title="Suspicious identity activity",
             severity=DetectionSeverity.HIGH,

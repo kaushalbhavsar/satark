@@ -32,11 +32,13 @@ def aggregate_score(
     all_evidence: list[Evidence] = list(evidence or [])
     for factor in factors:
         all_evidence.extend(factor.evidence)
+    # Detection evidence is often attached to a factor too; list each item once.
+    unique_evidence = list({id(item): item for item in all_evidence}.values())
     return ScoreBreakdown(
         value=clamp01(total),
         confidence=clamp01(confidence),
         factors=list(factors),
-        evidence=all_evidence,
+        evidence=unique_evidence,
         reasoning=reasoning,
         references=list(references or []),
     )

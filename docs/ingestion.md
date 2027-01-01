@@ -21,6 +21,11 @@ concrete OCSF class must be chosen based on source semantics. A source-specific
 adapter should set the appropriate class UID and populate that class's required
 fields before strict OCSF validation.
 
+Syslog, CEF, and LEEF severities are translated to the OCSF scale. CEF and LEEF
+epoch or `MMM dd yyyy HH:mm:ss` times are converted to ISO-8601. A missing time
+becomes the current time, but `to_ocsf()` raises `ValueError` for a time it
+cannot read.
+
 ## CEF
 
 ```python
@@ -109,9 +114,10 @@ from satark.ingestion import load_ocsf_events
 events = load_ocsf_events(Path("data/ocsf-events.jsonl"))
 ```
 
-The adapter maps common OCSF semantics such as Authentication, Login, Process,
-File, Network, Email, Web, DNS, and API activity to the corresponding SATARK
-event categories. Unknown OCSF classes become `custom` events and preserve
+The adapter maps the numeric `class_uid` to a SATARK event category. File System
+Activity reads, creates, and updates become `file_read` and `file_write`, which
+the insider plugin analyzes. For other classes it looks for whole words such as
+"login" or "email" in the class and activity names. Unknown OCSF classes become `custom` events and preserve
 OCSF identifiers and unmapped content in `attributes` and `raw`.
 
 ECS output remains an interchange format. Add a source-specific ECS adapter

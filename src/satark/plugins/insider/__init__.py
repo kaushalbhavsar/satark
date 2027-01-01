@@ -14,12 +14,13 @@ Implements the SATARK plugin contract. Detection is statistical and rule-based
 
 from __future__ import annotations
 
-from collections import defaultdict
 from collections.abc import Iterable, Sequence
-from datetime import datetime
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from statistics import median
 from typing import Any
 
-from satark.core.events import Event, EventCategory
+from satark.core.events import Event, EventCategory, parse_timestamp
 from satark.core.models.detection import Detection, DetectionSeverity
 from satark.core.models.evidence import Evidence, EvidenceKind
 from satark.core.models.knowledge_ref import KnowledgeReference, KnowledgeSource
@@ -28,18 +29,20 @@ from satark.core.plugin import Plugin, PluginContext, PluginMeta
 from satark.knowledge.mitre_attack import default_attack_provider
 from satark.scoring.confidence import evidence_confidence
 from satark.scoring.risk import aggregate_score
+from satark.timeseries import TimeSeriesPoint, build_time_series
+
+_FILE_CATEGORIES = (EventCategory.FILE_READ, EventCategory.FILE_WRITE)
+_USB_CATEGORIES = (EventCategory.USB_INSERTION,)
 
 
-def _parse_timestamp(value: Any) -> datetime:
-    if isinstance(value, datetime):
-        return value
-    if value is None:
-        return datetime.now().astimezone()
-    text = str(value)
-    # Support both "Z" and offset-aware ISO strings
-    if text.endswith("Z"):
-        text = text[:-1] + "+00:00"
-    return datetime.fromisoformat(text)
+@dataclass(frozen=True)
+class _Spike:
+    """One time bucket whose activity is far above the actor's earlier activity."""
+
+    bucket_start: datetime
+    observed: float
+    baseline: float
+    ratio: float
 
 
 class InsiderThreatPlugin(Plugin):
@@ -50,9 +53,15 @@ class InsiderThreatPlugin(Plugin):
         *,
         usb_spike_threshold: float = 3.0,
         file_spike_threshold: float = 3.0,
+        min_file_activity: float = 10.0,
+        interval: timedelta = timedelta(hours=1),
     ) -> None:
+        if usb_spike_threshold <= 0 or file_spike_threshold <= 0:
+            raise ValueError("spike thresholds must be positive")
         self.usb_spike_threshold = usb_spike_threshold
         self.file_spike_threshold = file_spike_threshold
+        self.min_file_activity = min_file_activity
+        self.interval = interval
         self._attack = default_attack_provider()
 
     @property
@@ -84,7 +93,12 @@ class InsiderThreatPlugin(Plugin):
         context: PluginContext,
     ) -> list[Event]:
         events: list[Event] = []
-        for record in records:
+        for index, record in enumerate(records, start=1):
+            # Detection compares activity over time, so a made-up time is worse than an error.
+            try:
+                ts = parse_timestamp(record.get("timestamp"))
+            except ValueError as exc:
+                raise ValueError(f"Insider record {index}: {exc}") from exc
             # Support both wide (feature columns) and long (category) formats
             if "category" in record:
                 category = EventCategory(str(record["category"]))
@@ -92,7 +106,7 @@ class InsiderThreatPlugin(Plugin):
                     Event(
                         category=category,
                         source=str(record.get("source", "insider.collector")),
-                        timestamp=_parse_timestamp(record.get("timestamp")),
+                        timestamp=ts,
                         actor=record.get("actor") or record.get("user"),
                         target=record.get("target"),
                         host=record.get("host"),
@@ -118,7 +132,6 @@ class InsiderThreatPlugin(Plugin):
                 continue
 
             # Wide format: usb_events / file_reads / file_writes counts per row
-            ts = _parse_timestamp(record.get("timestamp"))
             actor = record.get("actor") or record.get("user")
             host = record.get("host")
             source = str(record.get("source", "insider.collector"))
@@ -171,86 +184,113 @@ class InsiderThreatPlugin(Plugin):
         return events
 
     def detect(self, events: Sequence[Event], context: PluginContext) -> list[Detection]:
-        by_actor: dict[str, list[Event]] = defaultdict(list)
-        for event in events:
-            key = event.actor or "unknown"
-            by_actor[key].append(event)
-
+        # Gaps are not filled: daily exports would otherwise gain 23 empty hours a day,
+        # which would drag every baseline to zero.
+        series = build_time_series(
+            events,
+            interval=self.interval,
+            categories=(*_USB_CATEGORIES, *_FILE_CATEGORIES),
+            fill_gaps=False,
+        )
         detections: list[Detection] = []
-        for actor, actor_events in by_actor.items():
-            usb_counts = [
-                float(e.attributes.get("count", 1))
-                for e in actor_events
-                if e.category == EventCategory.USB_INSERTION
-            ]
-            file_counts = [
-                float(e.attributes.get("count", 1))
-                for e in actor_events
-                if e.category in {EventCategory.FILE_READ, EventCategory.FILE_WRITE}
-            ]
-
-            if usb_counts and self._is_spike(usb_counts, self.usb_spike_threshold):
-                event_ids = [
-                    e.id for e in actor_events if e.category == EventCategory.USB_INSERTION
-                ]
-                technique = self._attack.get("T1091")
-                knowledge = [technique.as_reference()] if technique else []
+        for actor, points in series.items():
+            usb_spikes = self._find_spikes(points, _USB_CATEGORIES, self.usb_spike_threshold)
+            if usb_spikes:
                 detections.append(
-                    Detection(
-                        plugin=self.meta.name,
+                    self._detection(
+                        actor,
+                        points,
+                        usb_spikes,
+                        events,
+                        categories=_USB_CATEGORIES,
+                        threshold=self.usb_spike_threshold,
                         rule_id="insider.usb_spike",
-                        title=f"Anomalous USB activity for {actor}",
-                        description=(
-                            f"USB event volume for actor '{actor}' exceeds "
-                            f"{self.usb_spike_threshold}× the actor baseline."
-                        ),
+                        label="USB",
                         severity=DetectionSeverity.HIGH,
-                        event_ids=event_ids,
-                        evidence=[
-                            Evidence(
-                                kind=EvidenceKind.BEHAVIORAL,
-                                summary=f"USB counts={usb_counts}",
-                                details={"counts": usb_counts, "actor": actor},
-                                weight=0.9,
-                            )
-                        ],
-                        knowledge=knowledge,
-                        tags=["insider", "usb", "exfiltration"],
+                        technique_id="T1091",
+                        evidence_kind=EvidenceKind.BEHAVIORAL,
+                        weight=0.9,
                     )
                 )
-
-            if file_counts and self._is_spike(file_counts, self.file_spike_threshold):
-                event_ids = [
-                    e.id
-                    for e in actor_events
-                    if e.category in {EventCategory.FILE_READ, EventCategory.FILE_WRITE}
-                ]
-                technique = self._attack.get("T1020")
-                knowledge = [technique.as_reference()] if technique else []
+            file_spikes = self._find_spikes(
+                points, _FILE_CATEGORIES, self.file_spike_threshold, self.min_file_activity
+            )
+            if file_spikes:
                 detections.append(
-                    Detection(
-                        plugin=self.meta.name,
+                    self._detection(
+                        actor,
+                        points,
+                        file_spikes,
+                        events,
+                        categories=_FILE_CATEGORIES,
+                        threshold=self.file_spike_threshold,
                         rule_id="insider.file_spike",
-                        title=f"Anomalous file activity for {actor}",
-                        description=(
-                            f"File read/write volume for actor '{actor}' exceeds "
-                            f"{self.file_spike_threshold}× the actor baseline."
-                        ),
+                        label="file",
                         severity=DetectionSeverity.MEDIUM,
-                        event_ids=event_ids,
-                        evidence=[
-                            Evidence(
-                                kind=EvidenceKind.STATISTIC,
-                                summary=f"File activity counts={file_counts}",
-                                details={"counts": file_counts, "actor": actor},
-                                weight=0.8,
-                            )
-                        ],
-                        knowledge=knowledge,
-                        tags=["insider", "file", "exfiltration"],
+                        technique_id="T1020",
+                        evidence_kind=EvidenceKind.STATISTIC,
+                        weight=0.8,
                     )
                 )
         return detections
+
+    def _detection(
+        self,
+        actor: str,
+        points: Sequence[TimeSeriesPoint],
+        spikes: Sequence[_Spike],
+        events: Sequence[Event],
+        *,
+        categories: Sequence[EventCategory],
+        threshold: float,
+        rule_id: str,
+        label: str,
+        severity: DetectionSeverity,
+        technique_id: str,
+        evidence_kind: EvidenceKind,
+        weight: float,
+    ) -> Detection:
+        """Build one detection covering every spike of a signal for an actor."""
+        spike_starts = {spike.bucket_start for spike in spikes}
+        candidates = {
+            event_id
+            for point in points
+            if point.bucket_start in spike_starts
+            for event_id in point.event_ids
+        }
+        technique = self._attack.get(technique_id)
+        return Detection(
+            plugin=self.meta.name,
+            rule_id=rule_id,
+            title=f"Anomalous {label} activity for {actor}",
+            description=(
+                f"{label[0].upper()}{label[1:]} activity for actor '{actor}' reached at least "
+                f"{threshold:g}× the actor's baseline in {len(spikes)} time bucket(s)."
+            ),
+            severity=severity,
+            event_ids=[e.id for e in events if e.id in candidates and e.category in categories],
+            evidence=[
+                Evidence(
+                    kind=evidence_kind,
+                    summary=(
+                        f"{spike.bucket_start.isoformat()}: {label} activity {spike.observed:g} "
+                        f"vs baseline {spike.baseline:g} ({spike.ratio:.1f}×)"
+                    ),
+                    details={
+                        "actor": actor,
+                        "bucket_start": spike.bucket_start.isoformat(),
+                        "observed": spike.observed,
+                        "baseline": spike.baseline,
+                        "ratio": spike.ratio,
+                        "threshold": threshold,
+                    },
+                    weight=weight,
+                )
+                for spike in spikes
+            ],
+            knowledge=[technique.as_reference()] if technique else [],
+            tags=["insider", label.lower(), "exfiltration"],
+        )
 
     def score(
         self,
@@ -258,12 +298,18 @@ class InsiderThreatPlugin(Plugin):
         events: Sequence[Event],
         context: PluginContext,
     ) -> ScoreBreakdown:
-        related = [e for e in events if e.id in set(detection.event_ids)]
-        volume = sum(float(e.attributes.get("count", 1)) for e in related)
-        volume_factor = ScoreFactor(
-            name="activity_volume",
-            contribution=min(0.5, volume / 20.0),
-            description=f"Aggregated activity volume={volume}",
+        # 0.25 at the detection threshold, rising to 0.5 at twice the threshold.
+        peak = max(
+            detection.evidence,
+            key=lambda item: float(item.details.get("ratio", 0.0)),
+            default=None,
+        )
+        ratio = float(peak.details.get("ratio", 0.0)) if peak else 0.0
+        threshold = float(peak.details.get("threshold", 1.0)) if peak else 1.0
+        deviation_factor = ScoreFactor(
+            name="baseline_deviation",
+            contribution=min(0.5, 0.25 * ratio / threshold),
+            description=f"Peak activity was {ratio:.1f}× the actor's baseline",
             evidence=list(detection.evidence),
         )
         severity_boost = {
@@ -287,7 +333,7 @@ class InsiderThreatPlugin(Plugin):
         ]
         confidence = evidence_confidence(detection.evidence)
         return aggregate_score(
-            [volume_factor, severity_factor],
+            [deviation_factor, severity_factor],
             confidence=max(confidence, 0.5),
             reasoning=(
                 f"Insider-threat rule '{detection.rule_id}' fired with "
@@ -299,10 +345,24 @@ class InsiderThreatPlugin(Plugin):
         )
 
     @staticmethod
-    def _is_spike(values: list[float], threshold: float) -> bool:
-        if len(values) < 2:
-            return values[0] >= threshold if values else False
-        baseline = sum(values[:-1]) / len(values[:-1])
-        if baseline <= 0:
-            return values[-1] >= threshold
-        return values[-1] >= baseline * threshold
+    def _find_spikes(
+        points: Sequence[TimeSeriesPoint],
+        categories: Sequence[EventCategory],
+        threshold: float,
+        min_activity: float = 0.0,
+    ) -> list[_Spike]:
+        """Compare each bucket with the median of the actor's earlier buckets.
+
+        The median keeps one spike from hiding the next, while a lasting change in
+        behavior eventually becomes the new baseline. The first bucket has no
+        history and is never flagged. Ratios use a baseline of at least one.
+        """
+        values = [sum(point.values[category] for category in categories) for point in points]
+        spikes: list[_Spike] = []
+        for index in range(1, len(values)):
+            observed = values[index]
+            baseline = median(values[:index])
+            ratio = observed / max(baseline, 1.0)
+            if ratio >= threshold and observed >= min_activity:
+                spikes.append(_Spike(points[index].bucket_start, observed, baseline, ratio))
+        return spikes

@@ -46,11 +46,13 @@ def test_rfc5424_to_ecs_retains_syslog_metadata() -> None:
 def test_rfc3164_and_nested_json_to_ocsf() -> None:
     syslog = parse_syslog("<13>Sep 14 12:34:56 host sshd[99]: accepted", year=2026)
     assert syslog["app"] == "sshd"
-    record = parse_json({
-        "@timestamp": "2026-09-14T10:00:00Z",
-        "host": {"name": "host-a"},
-        "user": {"name": "alice"},
-    })
+    record = parse_json(
+        {
+            "@timestamp": "2026-09-14T10:00:00Z",
+            "host": {"name": "host-a"},
+            "user": {"name": "alice"},
+        }
+    )
     ocsf = to_ocsf(record)
     assert ocsf["class_uid"] == 0
     assert ocsf["metadata"]["product"]["name"] == "json"
@@ -58,17 +60,19 @@ def test_rfc3164_and_nested_json_to_ocsf() -> None:
 
 
 def test_ocsf_event_converts_directly_to_satark_event() -> None:
-    event = ocsf_to_event({
-        "class_uid": 3002,
-        "category_uid": 3,
-        "activity_id": 1,
-        "severity_id": 3,
-        "time": 1_789_379_200_000,
-        "metadata": {"product": {"name": "identity-provider"}},
-        "class_name": "Authentication",
-        "actor": {"user": {"name": "alice"}},
-        "device": {"hostname": "host-a"},
-    })
+    event = ocsf_to_event(
+        {
+            "class_uid": 3002,
+            "category_uid": 3,
+            "activity_id": 1,
+            "severity_id": 3,
+            "time": 1_789_379_200_000,
+            "metadata": {"product": {"name": "identity-provider"}},
+            "class_name": "Authentication",
+            "actor": {"user": {"name": "alice"}},
+            "device": {"hostname": "host-a"},
+        }
+    )
     assert event.category is EventCategory.AUTHENTICATION
     assert event.actor == "alice"
     assert event.source == "identity-provider"

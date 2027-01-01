@@ -14,7 +14,7 @@ class CloudPlugin(HeuristicDomainPlugin):
             domain="cloud",
             description="Cloud API abuse and misconfiguration signals",
             watched_categories={EventCategory.CLOUD_API_CALL},
-            watched_tags={"cloud", "iam-abuse", "exfil"},
+            watched_tags={"iam-abuse", "exfil"},
             rule_id="cloud.heuristic",
             title="Suspicious cloud API activity",
             severity=DetectionSeverity.HIGH,

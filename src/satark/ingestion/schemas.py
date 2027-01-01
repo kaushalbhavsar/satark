@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime
 from typing import Any
 
+from satark.core.events import parse_timestamp
+
 
 def to_ecs(record: dict[str, Any]) -> dict[str, Any]:
     """Project a parsed record to an ECS-shaped event while preserving source fields."""
@@ -22,7 +24,7 @@ def to_ecs(record: dict[str, Any]) -> dict[str, Any]:
     _put_nested(event, "source.ip", record.get("source_ip"))
     _put_nested(event, "destination.ip", record.get("destination_ip"))
     if record.get("format") == "syslog":
-        log = {"syslog": {}}
+        log: dict[str, Any] = {"syslog": {}}
         _put(log["syslog"], "priority", record.get("priority"))
         _put(log["syslog"], "version", record.get("version"))
         _put(log["syslog"], "appname", record.get("app"))
@@ -48,7 +50,7 @@ def to_ocsf(record: dict[str, Any]) -> dict[str, Any]:
         "class_uid": 0,
         "category_uid": 0,
         "activity_id": 0,
-        "severity_id": _ocsf_severity(record.get("severity")),
+        "severity_id": _ocsf_severity(record),
         "time": time,
         "metadata": {
             "version": "1.0.0",
@@ -92,18 +94,36 @@ def _integer(value: Any) -> int | None:
 
 
 def _epoch_millis(value: Any) -> int:
-    if isinstance(value, (int, float)):
-        return int(value)
-    if isinstance(value, str):
-        try:
-            return int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp() * 1000)
-        except ValueError:
-            pass
-    return int(datetime.now(UTC).timestamp() * 1000)
+    """Return epoch milliseconds; only a missing time falls back to the current time."""
+    parsed = datetime.now(UTC) if value in (None, "") else parse_timestamp(value)
+    return round(parsed.timestamp() * 1000)
 
 
-def _ocsf_severity(value: Any) -> int:
+# OCSF: 1 informational, 2 low, 3 medium, 4 high, 5 critical, 6 fatal.
+_SYSLOG_TO_OCSF = {0: 6, 1: 5, 2: 5, 3: 4, 4: 3, 5: 2, 6: 1, 7: 1}
+_NAME_TO_OCSF = {
+    "informational": 1,
+    "info": 1,
+    "low": 2,
+    "medium": 3,
+    "high": 4,
+    "very-high": 5,
+    "critical": 5,
+    "fatal": 6,
+}
+
+
+def _ocsf_severity(record: dict[str, Any]) -> int:
+    """Translate the source format's severity scale to OCSF (0 when unknown)."""
+    value = record.get("severity")
     severity = _integer(value)
     if severity is None:
-        return 0
+        return _NAME_TO_OCSF.get(str(value).strip().lower(), 0)
+    source = record.get("format")
+    if source == "syslog":  # 0 is the most severe
+        return _SYSLOG_TO_OCSF.get(severity, 0)
+    if source in {"cef", "leef"}:  # 0-10, where 10 is the most severe
+        if not 0 <= severity <= 10:
+            return 0
+        return 2 if severity <= 3 else 3 if severity <= 6 else 4 if severity <= 8 else 5
     return min(6, max(0, severity))

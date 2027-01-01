@@ -117,12 +117,7 @@ class AnalysisEngine:
 
     def run_plugin(self, plugin_name: str, context: PluginContext | None = None) -> AnalysisResult:
         """Run a plugin's full collect→normalize→detect→score→explain pipeline."""
-        plugin = self.get_plugin(plugin_name)
-        findings = plugin.run(context)
-        events = self.store.list_events()
-        elevated = [f for f in findings if f.score.value >= self.settings.risk_threshold]
-        return AnalysisResult(
-            findings=findings,
-            events_processed=len(events),
-            elevated=elevated,
-        )
+        ctx = context or PluginContext(config={"risk_threshold": self.settings.risk_threshold})
+        records = list(self.get_plugin(plugin_name).collect(ctx))
+        events = self.ingest_raw(plugin_name, records, ctx)
+        return self.analyze(plugin_name=plugin_name, events=events, context=ctx)

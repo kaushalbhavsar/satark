@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from zlib import crc32
 
 
 class HashEmbedding:
@@ -15,7 +16,7 @@ class HashEmbedding:
         """Embed text into a fixed-size float vector."""
         vector = [0.0] * self.dimensions
         for token in text.lower().split():
-            idx = hash(token) % self.dimensions
+            idx = crc32(token.encode()) % self.dimensions
             vector[idx] += 1.0
         norm = sum(v * v for v in vector) ** 0.5
         if norm == 0:
