@@ -154,7 +154,7 @@ def test_report_escapes_log_content_and_hides_local_paths(tmp_path: Path) -> Non
 def test_report_covers_any_time_span(tmp_path: Path, last: str) -> None:
     text = HEADER + _csv("alice") + f"{last},alice,ws1,50,500,0\n"
     html = render_report(scan(_write(tmp_path / "a.csv", text)))
-    assert "1 of 1 person had unusual activity" in html
+    assert "1 of 1 person at elevated risk" in html
     assert 0 < html.count("data-tip=") <= 180
 
 

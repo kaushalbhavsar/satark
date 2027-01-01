@@ -60,16 +60,16 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
 <main>
 <h1>
 {% if people %}
-{{ result.people | length | num }} of {{ result.people_seen | num }} {{ "person" if result.people_seen == 1 else "people" }} had unusual activity
+{{ elevated | num }} of {{ result.people_seen | num }} {{ "person" if result.people_seen == 1 else "people" }} at elevated risk
 {% else %}
 No unusual activity found
 {% endif %}
 </h1>
 <p class="muted">
 {{ result.events | num }} events from {{ result.first_event | when }} to {{ result.last_event | when }} UTC.
-{% if people %}{{ elevated | num }} at or above the elevated risk threshold of {{ "%.2f" | format(result.threshold) }}.{% endif %}
+{% if people %}Elevated means a risk of {{ "%.2f" | format(result.threshold) }} or more. {{ (result.people | length - elevated) | num }} more had unusual activity below that.{% endif %}
 </p>
-<p>SATARK compares each person's hourly USB use, copying to USB, file activity, and failed sign-ins with their own earlier hours. Unusual activity is a reason to look closer, not proof of wrongdoing.</p>
+<p>SATARK compares each person with their own past: how much they do each hour, and risky events such as off-hours sign-ins, unfamiliar USB disks, and confidential files. Unusual activity is a reason to look closer, not proof of wrongdoing.</p>
 
 {% if result.people_without_history %}
 <p class="small muted">{{ result.people_without_history | num }} {{ "person" if result.people_without_history == 1 else "people" }} had only one active hour, so there was nothing to compare it with. Add earlier logs to cover them.</p>
@@ -78,15 +78,14 @@ No unusual activity found
 {% if people %}
 <h2>Who to look at first</h2>
 <div class="scroll"><table>
-<thead><tr><th>Person</th><th>Most unusual hour (UTC)</th><th>What happened</th><th class="n">Usual</th><th class="n">Risk</th></tr></thead>
+<thead><tr><th>Person</th><th>Main reason</th><th>From (UTC)</th><th class="n">Risk</th></tr></thead>
 <tbody>
 {% for person, charts in people %}
-{% set peak = person.unusual_hours[0] %}
+{% set when, why = person.reason %}
 <tr>
 <td class="wrap"><a href="#person-{{ loop.index }}">{{ person.name }}</a></td>
-<td>{{ peak.start | when }}</td>
-<td>{{ peak.observed | num }} {{ peak.signal.unit }}</td>
-<td class="n">{{ peak.baseline | num }}</td>
+<td class="wrap">{{ why }}</td>
+<td>{{ when | when }}</td>
 <td class="n"><span class="risk{{ " elevated" if person.elevated }}">{{ "%.2f" | format(person.risk) }}</span></td>
 </tr>
 {% endfor %}
@@ -103,6 +102,19 @@ No unusual activity found
 <div class="head"><h3>{{ person.name }}</h3><span class="risk{{ " elevated" if person.elevated }}">Risk {{ "%.2f" | format(person.risk) }}{{ ", elevated" if person.elevated }}</span></div>
 {% if person.hosts %}
 <p class="small muted wrap">On {{ person.hosts[:5] | join(", ") }}{% if person.hosts | length > 5 %} and {{ person.hosts | length - 5 }} more{% endif %}</p>
+{% endif %}
+{% if person.risky_events %}
+<h4>Risky events</h4>
+<div class="scroll"><table>
+<thead><tr><th>First seen that day (UTC)</th><th>Activity</th><th>Example</th><th class="n">Count</th></tr></thead>
+<tbody>
+{% for item in person.risky_events[:max_events] %}
+<tr><td>{{ item.time | when }}</td><td>{{ item.label }}</td><td class="wrap">{{ item.example }}{% if item.note %} ({{ item.note }}){% endif %}</td><td class="n">{{ item.count | num }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+{% if person.risky_events | length > max_events %}
+<p class="small muted" style="margin-top:8px">{{ person.risky_events | length - max_events }} later events are not shown.</p>
+{% endif %}
 {% endif %}
 {% for chart in charts %}
 <h4>{{ chart.title }}</h4>
@@ -126,6 +138,7 @@ No unusual activity found
 </svg>
 </div>
 {% endfor %}
+{% if person.unusual_hours %}
 <h4>Unusual hours</h4>
 <div class="scroll"><table>
 <thead><tr><th>Hour (UTC)</th><th>Activity</th><th class="n">Count</th><th class="n">Usual</th><th class="n">Times usual</th></tr></thead>
@@ -137,16 +150,19 @@ No unusual activity found
 {% if person.unusual_hours | length > max_hours %}
 <p class="small muted" style="margin-top:8px">{{ person.unusual_hours | length - max_hours }} less unusual hours are not shown.</p>
 {% endif %}
+{% endif %}
 <details><summary>How the risk was calculated</summary>
 {% for finding in person.findings %}
 <h4>{{ finding.detection.title }}: {{ "%.2f" | format(finding.score.value) }}</h4>
 <table><tbody>
+{% if finding.detection.rule_id != event_rule %}
 <tr><td>Starting value</td><td class="n">{{ "%+.2f" | format(base_risk) }}</td></tr>
+{% endif %}
 {% for factor in finding.score.factors %}
 <tr><td>{{ factor.description }}</td><td class="n">{{ "%+.2f" | format(factor.contribution) }}</td></tr>
 {% endfor %}
 </tbody></table>
-<p class="small muted" style="margin-top:8px">The total is capped at 1.{% for ref in finding.score.references %} Related ATT&amp;CK technique: {{ ref.identifier }} {{ ref.name }}.{% endfor %}</p>
+<p class="small muted" style="margin-top:8px">{{ finding.score.reasoning if finding.detection.rule_id == event_rule else 'The total is capped at 1.' }}{% for ref in finding.score.references %} Related ATT&amp;CK technique: {{ ref.identifier }} {{ ref.name }}.{% endfor %}</p>
 {% endfor %}
 </details>
 </section>

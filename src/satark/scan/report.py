@@ -14,12 +14,13 @@ from jinja2 import Environment, StrictUndefined
 from markupsafe import Markup
 
 from satark import __version__
-from satark.plugins.insider import BASE_RISK, Signal, SignalHour
+from satark.plugins.insider import BASE_RISK, EVENT_RISK_RULE, Signal, SignalHour
 from satark.scan import Person, ScanResult
 from satark.scan.sources import SourceFile
 
 MAX_PEOPLE = 50
 MAX_HOURS = 10
+MAX_EVENTS = 30
 _MAX_BARS = 90
 _HOUR = 3600
 _BAR_SECONDS = [_HOUR * hours for hours in (1, 3, 6, 12, 24, 24 * 7, 24 * 28)]
@@ -69,6 +70,8 @@ def render_report(result: ScanResult) -> str:
         elevated=sum(person.elevated for person in result.people),
         max_hours=MAX_HOURS,
         base_risk=BASE_RISK,
+        event_rule=EVENT_RISK_RULE,
+        max_events=MAX_EVENTS,
         script=Markup(script),  # a packaged file, never log content
         script_digest=digest,
         version=__version__,

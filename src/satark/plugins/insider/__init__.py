@@ -17,7 +17,7 @@ from __future__ import annotations
 from bisect import insort
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
@@ -28,12 +28,28 @@ from satark.core.models.knowledge_ref import KnowledgeReference, KnowledgeSource
 from satark.core.models.score import ScoreBreakdown, ScoreFactor
 from satark.core.plugin import Plugin, PluginContext, PluginMeta
 from satark.knowledge.mitre_attack import default_attack_provider
+from satark.plugins.insider.event_risk import (
+    HALF_RISK_POINTS,
+    LABELS,
+    EventRisk,
+    RiskKind,
+    RiskPolicy,
+    assess,
+    event_risk,
+)
 from satark.scoring.confidence import evidence_confidence
 from satark.scoring.risk import aggregate_score
 from satark.timeseries import build_time_series
 
 # Every insider score starts here before its factors are added.
 BASE_RISK = 0.1
+EVENT_RISK_RULE = "insider.event_risk"
+_USB_KINDS = {
+    RiskKind.USB_DISK,
+    RiskKind.NEW_USB_DISK,
+    RiskKind.CONFIDENTIAL_TO_USB,
+}
+_SIGN_IN_KINDS = {RiskKind.OFF_HOURS_SIGN_IN, RiskKind.REMOTE_SIGN_IN}
 _FILE_CATEGORIES = (EventCategory.FILE_READ, EventCategory.FILE_WRITE)
 _USB_CATEGORIES = (EventCategory.USB_INSERTION,)
 _USB_COPY_CATEGORIES = (EventCategory.USB_WRITE,)
@@ -106,6 +122,7 @@ class InsiderThreatPlugin(Plugin):
         sign_in_spike_threshold: float = 3.0,
         min_failed_sign_ins: float = 10.0,
         interval: timedelta = timedelta(hours=1),
+        policy: RiskPolicy | None = None,
     ) -> None:
         thresholds = (
             usb_spike_threshold,
@@ -136,7 +153,8 @@ class InsiderThreatPlugin(Plugin):
                 categories=_FILE_CATEGORIES,
                 threshold=file_spike_threshold,
                 min_activity=min_file_activity,
-                severity=DetectionSeverity.MEDIUM,
+                # Ordinary workloads vary a lot, so volume alone is weak evidence.
+                severity=DetectionSeverity.LOW,
                 technique_id="T1020",
                 evidence_kind=EvidenceKind.STATISTIC,
                 weight=0.8,
@@ -171,6 +189,7 @@ class InsiderThreatPlugin(Plugin):
             ),
         )
         self.interval = interval
+        self.policy = policy or RiskPolicy()
         self._attack = default_attack_provider()
 
     @property
@@ -335,7 +354,31 @@ class InsiderThreatPlugin(Plugin):
                 spikes = self._find_spikes(hours, signal.threshold, signal.min_activity)
                 if spikes:
                     detections.append(self._detection(actor, signal, hours, spikes))
+        detections.extend(self._event_risk(risk) for risk in assess(events, self.policy))
         return detections
+
+    def _event_risk(self, risk: EventRisk) -> Detection:
+        """Build one detection for a person's riskiest period."""
+        kinds = {item.kind for item in risk.kinds}
+        techniques = [
+            reference
+            for identifier, related in (("T1052.001", _USB_KINDS), ("T1078", _SIGN_IN_KINDS))
+            if kinds & related and (reference := self._attack.get(identifier))
+        ]
+        return Detection(
+            plugin=self.meta.name,
+            rule_id=EVENT_RISK_RULE,
+            title=f"Risky events for {risk.actor}",
+            description=(
+                f"Activity by '{risk.actor}' scored {risk.points:.0f} points above their "
+                "usual behavior."
+            ),
+            severity=DetectionSeverity.HIGH if risk.risk >= 0.7 else DetectionSeverity.MEDIUM,
+            event_ids=[event.id for day in risk.days for event in day.events],
+            evidence=_event_evidence(risk),
+            knowledge=[technique.as_reference() for technique in techniques],
+            tags=["insider", "event-risk"],
+        )
 
     def _detection(
         self,
@@ -386,6 +429,8 @@ class InsiderThreatPlugin(Plugin):
         events: Sequence[Event],
         context: PluginContext,
     ) -> ScoreBreakdown:
+        if detection.rule_id == EVENT_RISK_RULE:
+            return self._event_score(detection)
         # 0.25 at the detection threshold, rising to 0.5 at twice the threshold.
         peak = max(
             detection.evidence,
@@ -432,6 +477,35 @@ class InsiderThreatPlugin(Plugin):
             baseline=BASE_RISK,
         )
 
+    def _event_score(self, detection: Detection) -> ScoreBreakdown:
+        """Split the risk between the kinds of activity in proportion to their points."""
+        kinds = {item.details["kind"]: item.details for item in detection.evidence}
+        points = sum(float(details["kind_points"]) for details in kinds.values())
+        risk = event_risk(points)
+        factors = [
+            ScoreFactor(
+                name=kind,
+                contribution=risk * float(details["kind_points"]) / points,
+                description=(
+                    f"{details['label']} on {details['kind_days']} day(s), "
+                    f"up to {details['kind_expected']:.1f} is usual: "
+                    f"{details['kind_points']:.0f} points"
+                ),
+            )
+            for kind, details in kinds.items()
+        ]
+        factors.sort(key=lambda factor: -factor.contribution)
+        return aggregate_score(
+            factors,
+            confidence=evidence_confidence(detection.evidence),
+            reasoning=(
+                f"{points:.0f} points above usual behavior; every "
+                f"{HALF_RISK_POINTS:.0f} points close half of the remaining distance to 1."
+            ),
+            evidence=detection.evidence,
+            references=detection.knowledge,
+        )
+
     @staticmethod
     def _find_spikes(
         hours: Sequence[SignalHour],
@@ -456,3 +530,38 @@ class InsiderThreatPlugin(Plugin):
             if ratio >= threshold and observed >= min_activity:
                 spikes.append(_Spike(hours[index].start, observed, baseline, ratio))
         return spikes
+
+
+def _event_evidence(risk: EventRisk) -> list[Evidence]:
+    """One evidence item per kind of activity per day."""
+    totals = {item.kind: item for item in risk.kinds}
+    result = []
+    for day in risk.days:
+        first, total = day.events[0], totals[day.kind]
+        time = first.timestamp.astimezone(UTC)
+        example = first.target or ""
+        details = {
+            "actor": risk.actor,
+            "kind": day.kind.value,
+            "label": LABELS[day.kind],
+            "time": time.isoformat(),
+            "count": len(day.events),
+            "example": example,
+            "note": day.note,
+            "kind_days": total.days,
+            "kind_expected": total.expected,
+            "kind_points": total.points,
+        }
+        summary = f"{time.isoformat()}: {LABELS[day.kind]} ({len(day.events)})"
+        for extra in (example, day.note):
+            summary += f", {extra}" if extra else ""
+        result.append(
+            Evidence(
+                kind=EvidenceKind.BEHAVIORAL,
+                summary=summary,
+                source_event_id=str(first.id),
+                details=details,
+                weight=0.8,
+            )
+        )
+    return result

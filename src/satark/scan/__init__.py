@@ -9,7 +9,8 @@ from pathlib import Path
 from satark.core.config import SatarkSettings, load_settings
 from satark.core.engine import AnalysisEngine
 from satark.core.models.finding import Finding
-from satark.plugins.insider import InsiderThreatPlugin, Signal, SignalHour
+from satark.plugins.insider import EVENT_RISK_RULE, InsiderThreatPlugin, Signal, SignalHour
+from satark.plugins.insider.event_risk import RiskPolicy
 from satark.scan.sources import SourceFile, find_files, load_file
 from satark.scoring.prioritization import prioritize
 
@@ -28,12 +29,24 @@ class UnusualHour:
 
 
 @dataclass(frozen=True)
+class RiskyEvent:
+    """One kind of risky activity on one day."""
+
+    time: datetime
+    label: str
+    count: int
+    example: str
+    note: str
+
+
+@dataclass(frozen=True)
 class Person:
     """A person with at least one finding, and the activity behind it."""
 
     name: str
     findings: list[Finding]
     unusual_hours: list[UnusualHour]
+    risky_events: list[RiskyEvent]
     hosts: list[str]
     activity: list[tuple[Signal, list[SignalHour]]]
     elevated: bool
@@ -42,6 +55,19 @@ class Person:
     def risk(self) -> float:
         """Highest risk score among this person's findings."""
         return max(finding.score.value for finding in self.findings)
+
+    @property
+    def reason(self) -> tuple[datetime, str]:
+        """When and why this person ranks where they do, from their riskiest finding."""
+        top = max(self.findings, key=lambda finding: finding.score.value)
+        if top.detection.rule_id == EVENT_RISK_RULE:
+            kind = top.score.factors[0].name
+            details = [e.details for e in top.detection.evidence if e.details["kind"] == kind]
+            others = len(top.score.factors) - 1
+            more = f", and {others} other kind{'s' * (others > 1)} of activity" if others else ""
+            return datetime.fromisoformat(details[0]["time"]), details[0]["label"] + more
+        hour = next(h for h in self.unusual_hours if h.signal.rule_id == top.detection.rule_id)
+        return hour.start, f"{hour.observed:,g} {hour.signal.unit}, usually {hour.baseline:,g}"
 
 
 @dataclass
@@ -65,10 +91,14 @@ class ScanResult:
         return sum(source.skipped for source in self.files)
 
 
-def scan(path: Path, settings: SatarkSettings | None = None) -> ScanResult:
+def scan(
+    path: Path,
+    settings: SatarkSettings | None = None,
+    policy: RiskPolicy | None = None,
+) -> ScanResult:
     """Load every log file under ``path`` and rank people by unusual activity."""
     settings = settings or load_settings()
-    plugin = InsiderThreatPlugin(interval=INTERVAL)
+    plugin = InsiderThreatPlugin(interval=INTERVAL, policy=policy)
     engine = AnalysisEngine([plugin], settings=settings)
     result = ScanResult(root=path, threshold=settings.risk_threshold)
     for file in find_files(path):
@@ -85,7 +115,8 @@ def scan(path: Path, settings: SatarkSettings | None = None) -> ScanResult:
 
     activity = plugin.measure(events)
     signals = {signal.rule_id: signal for signal in plugin.signals}
-    result.people_seen = len(activity)
+    names = {event.actor or "unknown" for event in events}
+    result.people_seen = len(names)
     result.people_without_history = sum(
         all(len(hours) < 2 for hours in by_signal.values()) for by_signal in activity.values()
     )
@@ -105,11 +136,12 @@ def scan(path: Path, settings: SatarkSettings | None = None) -> ScanResult:
             name=name,
             findings=findings,
             unusual_hours=_unusual_hours(findings, signals),
+            risky_events=_risky_events(findings),
             hosts=sorted(hosts[name]),
             activity=[
                 (s, activity[name][s.rule_id])
                 for s in plugin.signals
-                if s.rule_id in activity[name]
+                if s.rule_id in activity.get(name, {})
             ],
             elevated=any(f.score.value >= settings.risk_threshold for f in findings),
         )
@@ -129,6 +161,22 @@ def _unusual_hours(findings: list[Finding], signals: dict[str, Signal]) -> list[
             ratio=item.details["ratio"],
         )
         for finding in findings
+        if finding.detection.rule_id in signals
         for item in finding.detection.evidence
     ]
     return sorted(hours, key=lambda hour: -hour.ratio)
+
+
+def _risky_events(findings: list[Finding]) -> list[RiskyEvent]:
+    return [
+        RiskyEvent(
+            time=datetime.fromisoformat(item.details["time"]),
+            label=item.details["label"],
+            count=item.details["count"],
+            example=item.details["example"],
+            note=item.details["note"],
+        )
+        for finding in findings
+        if finding.detection.rule_id == EVENT_RISK_RULE
+        for item in finding.detection.evidence
+    ]

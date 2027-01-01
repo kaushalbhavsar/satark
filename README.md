@@ -75,7 +75,7 @@ uv sync
 uv run satark scan path/to/logs
 ```
 
-This finds people with unusual USB activity, file activity, or failed sign-ins and writes `satark-report.html`, a single offline file with the evidence for every score. See [Scanning logs](docs/scan.md) for supported formats.
+This finds people with unusual activity or risky events, such as copying confidential files to USB, and writes `satark-report.html`, a single offline file with the evidence for every score. See [Scanning logs](docs/scan.md) for supported formats.
 
 ### Try it on synthetic logs
 

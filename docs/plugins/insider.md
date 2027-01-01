@@ -43,7 +43,8 @@ telemetry so that the period you care about has a baseline.
 Each actor gets at most one detection per signal, with one evidence item
 per suspicious bucket showing the observed value, baseline, and ratio. USB
 detections are high severity and map to ATT&CK T1091 where available; file
-detections are medium severity and map to T1020.
+detections are low severity, because ordinary workloads vary a lot, and map to T1020.
+On its own, file volume reaches elevated risk at about 5.4 times the baseline.
 
 Files copied to USB (`usb_write` events) are a separate signal, because copying
 data out matters more than connecting a disk. It needs at least `min_usb_copies`
@@ -69,6 +70,67 @@ plugin = InsiderThreatPlugin(usb_spike_threshold=4.0, file_spike_threshold=2.5)
 
 Every record needs a valid timestamp; a missing or unreadable one is an error.
 Timestamps without a timezone are treated as UTC.
+
+## Event risk
+
+Volume misses someone who takes a few files every day. Event risk looks at what
+people do instead of how much. Each event gets the highest score it matches:
+
+| Event | Key | Score |
+| --- | --- | --- |
+| Accessed a file | `file_access` | 15 |
+| Ran a program | `program` | 15 |
+| Accessed a network share | `network_share` | 20 |
+| Connected a USB disk | `usb_disk` | 50 |
+| Signed in remotely | `remote_sign_in` | 60 |
+| Connected an unfamiliar USB disk | `new_usb_disk` | 75 |
+| Signed in outside their usual hours | `off_hours_sign_in` | 80 |
+| Accessed a confidential file | `confidential_file` | 90 |
+| Ran a blocked program | `blocked_program` | 100 |
+| Ran a program from a USB disk | `program_from_usb` | 100 |
+| Copied a confidential file to USB | `confidential_to_usb` | 100 |
+
+The first nine come from the threat score matrix in the
+[original research](../research/origins.md), which rates events with the DREAD
+framework. The last two are additions. The matrix also scores new and unrecognized
+networks, which SATARK does not collect yet.
+
+Two things differ from the research:
+
+- **Scores are added, not averaged.** In an average, routine events hide serious ones.
+- **Only behavior above a person's habits counts.** Each kind of event counts once per
+  day. SATARK takes the share of earlier active days on which the person did it, and
+  works out how many such days to expect, plus one standard deviation for ordinary
+  variation. Days beyond that earn the score.
+
+The result covers the period of up to 14 days with the most points. Every 200 points
+close half of the remaining distance to a risk of 1, and 150 points are needed for a
+detection. These constants are judgment calls, not calibrated probabilities.
+
+Usual hours are learned from each person's sign-ins, so night-shift staff are not
+flagged for working at night. A time is usual when at least 5% of earlier sign-ins were
+within two hours of it, so repeated late sign-ins soon become usual. A file is confidential when its path contains
+`confidential`, `restricted`, or `secret`.
+
+A person's first five active days are never scored, and anything risky in their early
+history becomes part of what is usual for them.
+
+### Your own policy
+
+Every setting is optional. Save a file such as `policy.toml` and pass it with
+`satark scan logs --policy policy.toml`:
+
+```toml
+confidential_words = ["confidential", "payroll", "board"]
+blocked_programs = ["mimikatz.exe"]
+registered_disks = ["4C530001230101117392"]  # every other disk is unfamiliar
+
+[scores]
+off_hours_sign_in = 40
+```
+
+Without `registered_disks`, a disk is unfamiliar the first time a person uses it. Disk
+identity needs HMON logs with a serial number, or Windows event 6416.
 
 ## Optional LSTM anomaly evidence
 

@@ -151,13 +151,24 @@ def scan(
             help="Elevated risk threshold [default: SATARK_RISK_THRESHOLD or 0.7]",
         ),
     ] = None,
+    policy: Annotated[
+        Path | None,
+        typer.Option(
+            "--policy", "-p", exists=True, dir_okay=False, help="TOML file with risk scores"
+        ),
+    ] = None,
 ) -> None:
     """Find people with unusual activity in local logs and write an HTML report."""
+    from satark.plugins.insider.event_risk import load_policy
     from satark.scan import scan as run_scan
     from satark.scan.report import render_report
 
     settings = load_settings() if threshold is None else load_settings(risk_threshold=threshold)
-    result = run_scan(path, settings)
+    try:
+        risk_policy = load_policy(policy) if policy else None
+    except (OSError, ValueError) as exc:  # includes TOML and validation errors
+        raise typer.BadParameter(str(exc), param_hint="--policy") from exc
+    result = run_scan(path, settings, risk_policy)
 
     for source in result.files:
         if source.problem:
@@ -172,16 +183,15 @@ def scan(
 
     if result.people:
         table = Table(title="People with unusual activity")
-        for column in ("Person", "Risk", "Most unusual hour (UTC)", "Activity", "Usual"):
+        for column in ("Person", "Risk", "Main reason", "From (UTC)"):
             table.add_column(column)
         for person in result.people[:10]:
-            peak = person.unusual_hours[0]
+            when, why = person.reason
             table.add_row(
                 _safe(person.name),
                 f"{person.risk:.2f}" + (" elevated" if person.elevated else ""),
-                f"{peak.start:%Y-%m-%d %H:%M}",
-                f"{peak.observed:g} {peak.signal.unit}",
-                f"{peak.baseline:g}",
+                _safe(why),
+                f"{when:%Y-%m-%d %H:%M}",
             )
         console.print(table)
         if len(result.people) > 10:
@@ -190,8 +200,7 @@ def scan(
         console.print("[green]No unusual activity found.[/green]")
     console.print(
         f"Analyzed {result.events:,} events for {result.people_seen:,} "
-        f"{'person' if result.people_seen == 1 else 'people'} "
-        f"with USB, file, or sign-in activity."
+        f"{'person' if result.people_seen == 1 else 'people'}."
     )
     if result.people_without_history:
         console.print(

@@ -53,6 +53,7 @@ def windows_to_events(record: dict[str, Any]) -> list[Event]:
         # One insertion logs several device classes; the disk appears once.
         category, action = EventCategory.USB_INSERTION, "usb_storage_connected"
         target = data.get("DeviceDescription")
+        attributes["device"] = data.get("DeviceId")
         if not str(data.get("DeviceId") or "").upper().startswith("USBSTOR"):
             return []
     else:

@@ -1,7 +1,7 @@
 # Scanning logs
 
-`satark scan` reads local log files, finds people whose USB use, copying to USB,
-file activity, or failed sign-ins are far above their own earlier level, and writes one HTML report. Nothing leaves
+`satark scan` reads local log files, finds people who did far more than usual or
+whose actions are risky and out of character, and writes one HTML report. Nothing leaves
 your machine, and the report works offline.
 
 ```bash
@@ -18,7 +18,7 @@ detected from the content, so file names do not matter.
 | Format | Layout | What is analyzed |
 | --- | --- | --- |
 | SATARK records | CSV, JSON, or JSON Lines with the [insider columns](data-onboarding.md#insider-wide-records) | USB and file activity, and sign-ins with an `outcome` of `failure` |
-| [HMON](synthetic-data.md#log-format) activity log | JSON Lines | USB connections, files copied to USB, and file activity |
+| [HMON](synthetic-data.md#log-format) activity log | JSON Lines | USB disks, files copied to USB, file activity, programs, and sign-ins |
 | OCSF | JSON or JSON Lines | File System Activity and failed Authentication events |
 | Microsoft 365 audit | Management API JSON, or a CSV export with an `AuditData` column | SharePoint and OneDrive file operations, files copied to removable media, and failed sign-ins |
 | Windows Security log | `.evtx`, or JSON from `evtx_dump` or Winlogbeat | Failed sign-ins (4625, 4771), file access (4663), and USB storage (6416) |
@@ -47,8 +47,8 @@ Accounts are not linked across sources: `alice` in Windows and
 ## Reading the report
 
 - **Who to look at first** ranks people by their highest risk score.
-- **Evidence** shows each person's activity over the whole scan, the unusual
-  hours with the usual level beside them, and how the score was calculated.
+- **Evidence** shows each person's [risky events](plugins/insider.md#event-risk),
+  their activity over the whole scan, the unusual hours with the usual level beside them, and how the score was calculated.
 - **What was scanned** lists every file and anything that was skipped.
 
 All times are UTC. Scores come from the [insider detector](plugins/insider.md);
@@ -66,6 +66,7 @@ accordingly.
 | Option | Meaning |
 | --- | --- |
 | `--output`, `-o` | Report path. Defaults to `satark-report.html` and replaces an existing file |
+| `--policy`, `-p` | TOML file with [your own risk scores](plugins/insider.md#your-own-policy) |
 | `--threshold`, `-t` | Elevated-risk cutoff. Defaults to `SATARK_RISK_THRESHOLD`, or `0.7` |
 
 The command exits with `1` when it finds no usable events. Finding unusual

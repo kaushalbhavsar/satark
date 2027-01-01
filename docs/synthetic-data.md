@@ -46,23 +46,31 @@ serial number of the disk in `description`.
 | `night_shift` | No | Always works at night |
 
 Everyone else does ordinary work, with busy and quiet days, breaks, absences, and
-occasional use of a USB disk or a colleague's computer.
+occasional use of a USB disk or a colleague's computer. Some of them handle
+confidential files, work late now and then, replace a disk, or borrow one.
 
 ## What the detector finds today
 
-Ten datasets with the default size (seeds 1 to 10), counting a scenario as found
-when copying to USB was flagged during it:
+Thirty datasets with the default size (seeds 11 to 40), which were not used while the
+detector was being developed. "Elevated" means a risk of 0.7 or more because of activity
+during the scenario. "Before" is the same data without event risk and with file volume
+at medium severity.
 
-| Scenario | Found |
-| --- | --- |
-| `usb_theft` | 10 of 10 |
-| `after_hours_theft` | 10 of 10 |
-| `slow_theft` | 0 of 10 |
-| `shared_usb` | 0 of 20 people |
+| Scenario | Elevated | Before |
+| --- | --- | --- |
+| `usb_theft` | 30 of 30 | 30 of 30 |
+| `after_hours_theft` | 30 of 30 | 30 of 30 |
+| `slow_theft` | 30 of 30 | 12 of 30 |
+| `shared_usb` | 1 of 60 people | 2 of 60 people |
+| `busy_day` (harmless) | 30 of 30 | 30 of 30 |
+| `night_shift` (harmless) | 2 of 30 | 16 of 30 |
+| Ordinary people | 41 of 390 | 259 of 390 |
 
-Copying to USB was never flagged for the harmless scenarios or for people doing
-ordinary work. The file activity signal is much noisier: it flagged 119 of the 130
-people doing ordinary work at least once in 60 days.
+- Shared disks are still missed: the risky events appear in the report for only 11 of
+  the 60 people, and almost always below the elevated threshold.
+- Of the 41 ordinary people, 36 are there because of file volume.
+- Most people still appear in the report with something unusual below the threshold.
 
 These figures describe simulated behavior. They show where the detector is weak,
-not how it performs on real people.
+not how it performs on real people. In particular, the simulation marks confidential
+files by folder name, which real logs may not.

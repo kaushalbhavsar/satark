@@ -67,6 +67,7 @@ class _Profile:
     files_per_hour: float
     usb_chance: float  # of using a USB disk on a given day
     usb_serial: str
+    confidential_share: float  # of files that are confidential
 
 
 class _Generator:
@@ -89,6 +90,7 @@ class _Generator:
             files_per_hour=pick.lognormvariate(1.8, 0.4),
             usb_chance=pick.choice((0.0, 0.02, 0.1, 0.35)),
             usb_serial=f"{pick.getrandbits(48):012X}",
+            confidential_share=pick.choice((0.0, 0.0, 0.002, 0.01, 0.05)),
         )
 
     def run(self) -> Dataset:
@@ -122,14 +124,34 @@ class _Generator:
                 self._log(self._within(begin, 55), computer, "Application Started", who, program)
             for _ in range(self._count(rate)):
                 event = "File Read" if self.random.random() < 0.7 else "File Write"
-                self._log(self._within(begin, 55), computer, event, who, self._file("D:"))
+                self._log(self._within(begin, 55), computer, event, who, self._work_file(who))
         if self.random.random() < who.usb_chance:
+            # Disks are sometimes replaced, or borrowed from a colleague.
+            serial = who.usb_serial
+            if self.random.random() < 0.05:
+                serial = self.random.choice(self.profiles).usb_serial
+            elif self.random.random() < 0.05:
+                serial = f"{self.random.getrandbits(48):012X}"
             begin = login + timedelta(hours=self.random.uniform(1, hours - 2))
             self._usb_session(
-                who, computer, begin, writes=self._count(2), reads=self._count(2), minutes=30
+                who,
+                computer,
+                begin,
+                writes=self._count(2),
+                reads=self._count(2),
+                minutes=30,
+                serial=serial,
             )
         logout = login + timedelta(hours=hours, minutes=self.random.randint(0, 20))
         self._log(logout, computer, "Logout", who, "Interactive logoff")
+        if self.random.random() < 0.01:  # finishing something late in the evening
+            begin = logout + timedelta(hours=self.random.uniform(3, 5))
+            self._log(begin, computer, "Login", who, "Interactive logon")
+            for _ in range(self._count(rate)):
+                path = self._work_file(who)
+                self._log(self._within(begin, 50), computer, "File Read", who, path)
+            end = begin + timedelta(minutes=55)
+            self._log(end, computer, "Logout", who, "Interactive logoff")
 
     # Scenarios
 
@@ -233,7 +255,8 @@ class _Generator:
         for event, count in (("To USB", writes), ("From USB", reads)):
             for _ in range(count):
                 moment = self._within(begin + timedelta(seconds=30), minutes - 1)
-                self._log(moment, computer, event, who, self._file("E:", folder))
+                path = self._file("E:", folder) if folder else self._work_file(who, "E:")
+                self._log(moment, computer, event, who, path)
         end = begin + timedelta(minutes=minutes)
         self._log(end, computer, "USB Disconnected", who, device)
         return end
@@ -262,6 +285,10 @@ class _Generator:
     def _count(self, mean: float) -> int:
         """A non-negative count that spreads like a Poisson variable."""
         return max(0, round(self.random.gauss(mean, sqrt(mean))))
+
+    def _work_file(self, who: _Profile, drive: str = "D:") -> str:
+        confidential = self.random.random() < who.confidential_share
+        return self._file(drive, "Confidential" if confidential else None)
 
     def _file(self, drive: str, folder: str | None = None) -> str:
         folder = folder or self.random.choice(_FOLDERS)

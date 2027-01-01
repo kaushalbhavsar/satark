@@ -84,13 +84,20 @@ def test_labels_match_planted_activity(dataset: Dataset) -> None:
         )
 
 
-def test_shared_disk_has_one_serial_and_two_users(dataset: Dataset) -> None:
-    users = {label.user for label in dataset.labels if label.scenario == "shared_usb"}
-    seen: dict[str, set[str]] = {}
-    for activity in dataset.activities:
-        if activity.event == "USB Connected":
-            seen.setdefault(activity.description, set()).add(activity.user)
-    assert [people for people in seen.values() if len(people) > 1] == [users]
+def test_shared_disk_moves_between_two_people(dataset: Dataset) -> None:
+    labels = [label for label in dataset.labels if label.scenario == "shared_usb"]
+    disks = {
+        label.user: {
+            a.description
+            for a in dataset.activities
+            if a.user == label.user
+            and a.event == "USB Connected"
+            and label.start <= a.time <= label.end
+        }
+        for label in labels
+    }
+    assert len(disks) == 2
+    assert set.intersection(*disks.values())
 
 
 @pytest.mark.parametrize("size", [{"users": 6}, {"days": 20}])
