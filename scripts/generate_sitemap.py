@@ -14,6 +14,7 @@ PRIORITY_OVERRIDES: dict[str, str] = {
     "/architecture/": "0.9",
     "/history/": "0.9",
     "/research/": "0.9",
+    "/about/": "0.8",
     "/community/": "0.8",
     "/docs/": "0.85",
 }

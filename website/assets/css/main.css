@@ -580,6 +580,19 @@ button:focus-visible,
   max-width: 42rem;
 }
 
+.page-hero p.page-hero__role {
+  margin-bottom: var(--space-3);
+  color: var(--accent);
+  font-family: var(--font-display);
+  font-size: clamp(1.05rem, 2.4vw, 1.35rem);
+}
+
+.about-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr));
+  gap: var(--space-4);
+}
+
 .site-footer {
   margin-top: var(--space-6);
   padding: var(--space-5) 0;
@@ -829,11 +842,7 @@ video.shot__img {
   font-weight: 600;
 }
 
-@media (min-width: 820px) {
-  .brand__tag {
-    display: inline;
-  }
-
+@media (min-width: 1000px) {
   .nav-toggle {
     display: none;
   }
@@ -857,7 +866,16 @@ video.shot__img {
     padding: 0.45rem 0.7rem;
     font-size: 0.95rem;
   }
+}
 
+@media (min-width: 1160px) {
+  .brand__tag {
+    display: inline;
+    white-space: nowrap;
+  }
+}
+
+@media (min-width: 820px) {
   .evolution {
     grid-template-columns: repeat(3, 1fr);
   }
