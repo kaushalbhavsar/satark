@@ -36,6 +36,13 @@ from satark.timeseries import build_time_series
 BASE_RISK = 0.1
 _FILE_CATEGORIES = (EventCategory.FILE_READ, EventCategory.FILE_WRITE)
 _USB_CATEGORIES = (EventCategory.USB_INSERTION,)
+_USB_COPY_CATEGORIES = (EventCategory.USB_WRITE,)
+_ENDPOINT_CATEGORIES = (
+    *_USB_CATEGORIES,
+    *_FILE_CATEGORIES,
+    *_USB_COPY_CATEGORIES,
+    EventCategory.USB_READ,
+)
 _SIGN_IN_CATEGORIES = (EventCategory.AUTHENTICATION, EventCategory.LOGIN)
 
 
@@ -94,11 +101,19 @@ class InsiderThreatPlugin(Plugin):
         usb_spike_threshold: float = 3.0,
         file_spike_threshold: float = 3.0,
         min_file_activity: float = 10.0,
+        usb_copy_spike_threshold: float = 3.0,
+        min_usb_copies: float = 10.0,
         sign_in_spike_threshold: float = 3.0,
         min_failed_sign_ins: float = 10.0,
         interval: timedelta = timedelta(hours=1),
     ) -> None:
-        if min(usb_spike_threshold, file_spike_threshold, sign_in_spike_threshold) <= 0:
+        thresholds = (
+            usb_spike_threshold,
+            file_spike_threshold,
+            usb_copy_spike_threshold,
+            sign_in_spike_threshold,
+        )
+        if min(thresholds) <= 0:
             raise ValueError("spike thresholds must be positive")
         self.signals = (
             Signal(
@@ -126,6 +141,19 @@ class InsiderThreatPlugin(Plugin):
                 evidence_kind=EvidenceKind.STATISTIC,
                 weight=0.8,
                 tags=("file", "exfiltration"),
+            ),
+            Signal(
+                rule_id="insider.usb_copy_spike",
+                name="copying to USB",
+                unit="files copied to USB",
+                categories=_USB_COPY_CATEGORIES,
+                threshold=usb_copy_spike_threshold,
+                min_activity=min_usb_copies,
+                severity=DetectionSeverity.HIGH,
+                technique_id="T1052.001",
+                evidence_kind=EvidenceKind.BEHAVIORAL,
+                weight=0.9,
+                tags=("usb", "exfiltration"),
             ),
             Signal(
                 rule_id="insider.failed_sign_in_spike",
@@ -272,8 +300,7 @@ class InsiderThreatPlugin(Plugin):
         that signing in does not count as an hour of reading zero files.
         """
         result: dict[str, dict[str, list[SignalHour]]] = {}
-        endpoint = (*_USB_CATEGORIES, *_FILE_CATEGORIES)
-        for history in (endpoint, _SIGN_IN_CATEGORIES):
+        for history in (_ENDPOINT_CATEGORIES, _SIGN_IN_CATEGORIES):
             signals = [s for s in self.signals if s.categories[0] in history]
             relevant = {event.id: event for event in events if event.category in history}
             # Gaps are not filled: daily exports would otherwise gain 23 empty hours a

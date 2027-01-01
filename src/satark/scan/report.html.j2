@@ -69,7 +69,7 @@ No unusual activity found
 {{ result.events | num }} events from {{ result.first_event | when }} to {{ result.last_event | when }} UTC.
 {% if people %}{{ elevated | num }} at or above the elevated risk threshold of {{ "%.2f" | format(result.threshold) }}.{% endif %}
 </p>
-<p>SATARK compares each person's hourly USB activity, file activity, and failed sign-ins with their own earlier hours. Unusual activity is a reason to look closer, not proof of wrongdoing.</p>
+<p>SATARK compares each person's hourly USB use, copying to USB, file activity, and failed sign-ins with their own earlier hours. Unusual activity is a reason to look closer, not proof of wrongdoing.</p>
 
 {% if result.people_without_history %}
 <p class="small muted">{{ result.people_without_history | num }} {{ "person" if result.people_without_history == 1 else "people" }} had only one active hour, so there was nothing to compare it with. Add earlier logs to cover them.</p>

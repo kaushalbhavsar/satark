@@ -29,7 +29,6 @@ _OPERATIONS = {
         (
             "filecheckedin",
             "filecopied",
-            "filecopiedtoremovablemedia",
             "filemodified",
             "filemodifiedextended",
             "filesyncuploadedfull",
@@ -38,6 +37,7 @@ _OPERATIONS = {
         ),
         EventCategory.FILE_WRITE,
     ),
+    "filecopiedtoremovablemedia": EventCategory.USB_WRITE,
     **dict.fromkeys(("userloggedin", "userloginfailed"), EventCategory.AUTHENTICATION),
 }
 

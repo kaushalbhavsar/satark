@@ -1,7 +1,7 @@
 # Scanning logs
 
-`satark scan` reads local log files, finds people whose USB activity, file
-activity, or failed sign-ins are far above their own earlier level, and writes one HTML report. Nothing leaves
+`satark scan` reads local log files, finds people whose USB use, copying to USB,
+file activity, or failed sign-ins are far above their own earlier level, and writes one HTML report. Nothing leaves
 your machine, and the report works offline.
 
 ```bash
@@ -18,8 +18,9 @@ detected from the content, so file names do not matter.
 | Format | Layout | What is analyzed |
 | --- | --- | --- |
 | SATARK records | CSV, JSON, or JSON Lines with the [insider columns](data-onboarding.md#insider-wide-records) | USB and file activity, and sign-ins with an `outcome` of `failure` |
+| [HMON](synthetic-data.md#log-format) activity log | JSON Lines | USB connections, files copied to USB, and file activity |
 | OCSF | JSON or JSON Lines | File System Activity and failed Authentication events |
-| Microsoft 365 audit | Management API JSON, or a CSV export with an `AuditData` column | SharePoint and OneDrive file operations, and failed sign-ins |
+| Microsoft 365 audit | Management API JSON, or a CSV export with an `AuditData` column | SharePoint and OneDrive file operations, files copied to removable media, and failed sign-ins |
 | Windows Security log | `.evtx`, or JSON from `evtx_dump` or Winlogbeat | Failed sign-ins (4625, 4771), file access (4663), and USB storage (6416) |
 | Okta System Log | JSON from the System Log API | Failed sign-ins |
 | AWS CloudTrail | Log files, or `aws cloudtrail lookup-events` output | S3 object reads and writes, and failed console sign-ins |

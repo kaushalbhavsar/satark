@@ -57,6 +57,7 @@ class EventCategory(StrEnum):
 
     FILE_ACCESS = "file_access"
     LOGIN = "login"
+    LOGOUT = "logout"
     PROCESS_EXECUTION = "process_execution"
     NETWORK_CONNECTION = "network_connection"
     EMAIL_RECEIVED = "email_received"
@@ -65,6 +66,9 @@ class EventCategory(StrEnum):
     GIT_COMMIT = "git_commit"
     CLOUD_API_CALL = "cloud_api_call"
     USB_INSERTION = "usb_insertion"
+    USB_REMOVAL = "usb_removal"
+    USB_READ = "usb_read"
+    USB_WRITE = "usb_write"
     AUTHENTICATION = "authentication"
     FILE_WRITE = "file_write"
     FILE_READ = "file_read"

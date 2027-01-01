@@ -37,6 +37,7 @@ nav:
   - Home: index.md
   - Getting started: getting-started.md
   - Scanning logs: scan.md
+  - Synthetic data: synthetic-data.md
   - Data onboarding: data-onboarding.md
   - Log ingestion: ingestion.md
   - Time series: time-series.md

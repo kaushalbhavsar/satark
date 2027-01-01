@@ -205,6 +205,28 @@ def scan(
     console.print(f"Report: {_safe(output)}")
 
 
+@app.command()
+def generate(
+    output: Annotated[Path, typer.Argument(help="New or empty folder for the dataset")],
+    users: Annotated[int, typer.Option(min=7, help="Number of people to simulate")] = 20,
+    days: Annotated[int, typer.Option(min=21, help="Number of calendar days")] = 60,
+    seed: Annotated[int, typer.Option(help="The same seed gives the same dataset")] = 1,
+) -> None:
+    """Generate synthetic host agent logs with labelled insider scenarios."""
+    from satark.synthetic import generate as run_generate
+    from satark.synthetic import write_dataset
+
+    dataset = run_generate(users=users, days=days, seed=seed)
+    try:
+        write_dataset(dataset, output)
+    except OSError as exc:
+        raise typer.BadParameter(str(exc), param_hint="OUTPUT") from exc
+    console.print(
+        f"Wrote {len(dataset.activities):,} synthetic activities for {users} people "
+        f"to {_safe(output / 'logs')}, and the answers to {_safe(output / 'labels.csv')}."
+    )
+
+
 def _safe(value: object) -> str:
     """Make log-controlled text safe to print: no Rich markup or terminal escapes."""
     return escape(

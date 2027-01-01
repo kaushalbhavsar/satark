@@ -6,6 +6,8 @@ SATARK is an open-source security analytics framework focused on **explainable i
 
 The `insider` plugin is the supported detector. The malware, phishing, web, email, cloud, and identity plugins are **experimental** placeholders that only match events already tagged as suspicious.
 
+This repository is an example implementation of the research in the PhD thesis *Prediction of Insider Cyber Threats using Behavioral Analysis*. See [Research origins](docs/research/origins.md).
+
 > Current status: **early open-source rebuild (alpha)**. APIs and packaging may change.
 
 The official SATARK website and documentation are published at [https://satark.org](https://satark.org).
@@ -74,6 +76,15 @@ uv run satark scan path/to/logs
 ```
 
 This finds people with unusual USB activity, file activity, or failed sign-ins and writes `satark-report.html`, a single offline file with the evidence for every score. See [Scanning logs](docs/scan.md) for supported formats.
+
+### Try it on synthetic logs
+
+```bash
+uv run satark generate data/synthetic
+uv run satark scan data/synthetic/logs
+```
+
+`generate` simulates an office and plants labelled insider scenarios in it. See [Synthetic data](docs/synthetic-data.md).
 
 ### Quick demo (insider plugin)
 

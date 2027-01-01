@@ -17,6 +17,7 @@ from satark.core.events import Event
 from satark.core.plugin import PluginContext
 from satark.ingestion import ParseError, ocsf_to_event, parse_syslog
 from satark.ingestion.cloudtrail import cloudtrail_to_event, is_cloudtrail_record
+from satark.ingestion.hmon import hmon_to_event, is_hmon_record
 from satark.ingestion.m365 import is_m365_record, m365_to_event
 from satark.ingestion.okta import is_okta_record, okta_to_event
 from satark.ingestion.windows import is_windows_record, windows_to_events
@@ -191,6 +192,8 @@ def _converter(record: Any) -> tuple[str, Callable[[dict[str, Any]], list[Event]
         return "OCSF", lambda item: [ocsf_to_event(item)]
     if is_m365_record(record):
         return "Microsoft 365 audit", lambda item: [m365_to_event(item)]
+    if is_hmon_record(record):
+        return "HMON activity log", lambda item: [hmon_to_event(item)]
     if is_cloudtrail_record(record):
         return "AWS CloudTrail", lambda item: [cloudtrail_to_event(item)]
     if is_okta_record(record):

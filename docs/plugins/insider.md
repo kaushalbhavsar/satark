@@ -45,7 +45,13 @@ per suspicious bucket showing the observed value, baseline, and ratio. USB
 detections are high severity and map to ATT&CK T1091 where available; file
 detections are medium severity and map to T1020.
 
-Failed sign-ins are a third signal: events in the `authentication` or `login`
+Files copied to USB (`usb_write` events) are a separate signal, because copying
+data out matters more than connecting a disk. It needs at least `min_usb_copies`
+(default `10`) in a bucket, is high severity, and maps to T1052.001. Each bucket is
+compared with the actor's earlier hours of USB and file activity, so the usual level is
+often zero. Files read from USB and disconnections are recorded but not scored.
+
+Failed sign-ins are a fourth signal: events in the `authentication` or `login`
 category whose `outcome` attribute is `failure`. They need at least
 `min_failed_sign_ins` (default `10`) in a bucket, are compared only with other
 hours that had sign-ins, are medium severity, and map to T1110.
