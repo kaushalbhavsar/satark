@@ -1,6 +1,7 @@
 site_name: SATARK Documentation
 site_description: >
-  Documentation for the SATARK open-source security analytics framework.
+  Catch insider threats hiding in your logs. Documentation for SATARK, an open-source
+  insider threat detector.
 site_url: https://satark.org/docs/
 repo_url: https://github.com/kaushalbhavsar/satark
 repo_name: kaushalbhavsar/satark

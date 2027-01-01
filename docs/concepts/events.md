@@ -1,8 +1,8 @@
 # Events
 
-Every record entering SATARK becomes an immutable Pydantic `Event` before
-analysis. This lets a plugin work with a stable schema even when data comes
-from different endpoint agents, cloud providers, or exports.
+Every log is different. Every SATARK `Event` is the same. Each record becomes an immutable
+Pydantic `Event` before analysis, so a detector works the same whichever agent, cloud
+provider, or export the data came from.
 
 Plugins should not pass vendor-specific dictionaries to the engine. A copy of
 the original record may be retained in `Event.raw`, but reusable detections and
@@ -26,7 +26,9 @@ scores should use the normalized fields and `attributes`.
 
 ## Constructing an event
 
-The repository implements a typed Pydantic `Event` in `satark.core.events` with fields such as `category`, `source`, `actor`, `target`, `host`, `action`, `timestamp`, `attributes`, `tags`, and `raw`.
+The repository implements a typed Pydantic `Event` in `satark.core.events` with fields
+such as `category`, `source`, `actor`, `target`, `host`, `action`, `timestamp`,
+`attributes`, `tags`, and `raw`.
 
 ```python
 from datetime import UTC, datetime

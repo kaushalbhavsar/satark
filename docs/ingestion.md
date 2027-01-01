@@ -1,8 +1,8 @@
 # Log ingestion and schema normalization
 
-SATARK can now parse CEF, LEEF, RFC 3164 Syslog, RFC 5424 Syslog, and nested
-JSON into a neutral record. The record can then be projected into ECS or an
-OCSF Base Event envelope.
+Bring the formats you already have. From Python, SATARK parses CEF, LEEF, RFC 3164 Syslog,
+RFC 5424 Syslog, and nested JSON into a neutral record, and converts it to ECS or an OCSF
+Base Event envelope. To analyze a folder of logs instead, use [`satark scan`](scan.md).
 
 It can also accept a valid OCSF Base Event directly and convert it into a
 canonical SATARK `Event` for analysis.
@@ -115,10 +115,10 @@ events = load_ocsf_events(Path("data/ocsf-events.jsonl"))
 ```
 
 The adapter maps the numeric `class_uid` to a SATARK event category. File System
-Activity reads, creates, and updates become `file_read` and `file_write`, which
-the insider plugin analyzes. For other classes it looks for whole words such as
-"login" or "email" in the class and activity names. Unknown OCSF classes become `custom` events and preserve
-OCSF identifiers and unmapped content in `attributes` and `raw`.
+Activity reads, creates, and updates become `file_read` and `file_write`, which the
+insider plugin analyzes. For other classes it looks for whole words such as "login" or
+"email" in the class and activity names. Unknown OCSF classes become `custom` events and
+preserve OCSF identifiers and unmapped content in `attributes` and `raw`.
 
 ECS output remains an interchange format. Add a source-specific ECS adapter
 when you need to turn its category and action conventions into SATARK events.

@@ -1,8 +1,8 @@
 # Data onboarding
 
-SATARK accepts raw records through plugins. A plugin converts each record into
-one or more canonical `Event` objects. Start by choosing the plugin and then
-make the input format explicit, versioned, and testable.
+Good findings start with clean data. This page shows how to shape your own records so that
+SATARK reads them correctly the first time. If your logs are already in a
+[supported format](scan.md#supported-formats), skip this and run `satark scan`.
 
 ## CLI file formats
 
@@ -40,8 +40,8 @@ The plugin also accepts long records with `category`, for example:
 }
 ```
 
-Use a valid [event category](concepts/events.md#categories). Unknown categories
-raise validation errors rather than silently becoming a different signal.
+Use a valid [event category](concepts/events.md#categories). SATARK rejects unknown ones
+instead of guessing.
 
 ## Data quality checklist
 
@@ -65,7 +65,7 @@ minimum bucket requirements and code sample.
 
 ## Inspect normalized events
 
-Normalize a small sample before running a large import:
+Check a small sample before you import everything:
 
 ```python
 from satark.core.plugin import PluginContext
@@ -77,5 +77,5 @@ for event in events:
     print(event.timestamp, event.category, event.actor, event.attributes)
 ```
 
-This is the best place to find parsing mistakes, unexpected users, bad time
-zones, or missing source fields.
+Ten records here can save you from a thousand bad ones: look for parsing mistakes,
+unexpected users, wrong time zones, and missing fields.

@@ -1,8 +1,8 @@
 # Synthetic data
 
-`satark generate` simulates the activity of an office and plants labelled insider
-scenarios in it. Use it to try SATARK without real logs, and to measure what a
-detector finds and misses.
+No logs to hand? Make some. `satark generate` simulates an office and plants labelled
+insiders in it, so you can try SATARK safely and measure exactly what a detector finds and
+misses.
 
 ```bash
 uv run satark generate data/synthetic --users 20 --days 60 --seed 1
@@ -52,7 +52,8 @@ run a portable program from it.
 
 ## What the detector finds today
 
-Thirty datasets with the default size (seeds 41 to 70), which were not used while the
+We publish the misses and false alarms along with the hits. These results come from
+thirty datasets with the default size (seeds 41 to 70), which were not used while the
 detector was being developed. "Elevated" means a risk of 0.7 or more for someone with
 unusual activity during the scenario.
 

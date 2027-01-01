@@ -1,12 +1,19 @@
 # Insider threats
 
-The `insider` plugin detects anomalous USB and file activity volumes per actor, maps findings to MITRE ATT&CK techniques such as T1091 and T1020 when available, and produces explainable scores.
+Insiders already have access, so SATARK looks for the change in behavior that gives them
+away. The `insider` plugin compares people with their own past and catches three things:
+
+- **Sudden volume:** far more USB, file, or failed sign-in activity than usual.
+- **Risky events:** actions that are serious and out of character, even in small numbers.
+- **Shared USB disks:** one disk linking two people.
+
+Every finding shows its evidence, and maps to MITRE ATT&CK where a technique fits.
 
 ## Status
 
-Implemented behavioral spike detection (framework-native). An optional LSTM
-backend is available for model-derived, per-actor anomaly evidence; it does
-not replace deterministic detections or their transparent scoring.
+Ready to use, and [tested on simulated data](../synthetic-data.md#what-the-detector-finds-today)
+only. An optional, experimental LSTM adds a second opinion. It does not replace the detectors
+above.
 
 ## Usage
 
@@ -23,7 +30,7 @@ events = plugin.normalize(records, PluginContext())
 detections = plugin.detect(events, PluginContext())
 ```
 
-## Deterministic spike detector
+## Sudden volume
 
 The detector adds up each actor's activity per hour (configurable with
 `interval`) and evaluates USB and file activity separately. File reads and
@@ -91,11 +98,11 @@ people do instead of how much. Each event gets the highest score it matches:
 | Copied a confidential file to USB | `confidential_to_usb` | 100 |
 | Two people used the same USB disk | `shared_disk` | 100 |
 
-The first nine come from the threat score matrix in the
-[original research](../research/origins.md), which rates events with the DREAD
-framework. The last three are additions, and
-`shared_disk` is only used for [shared disks](#shared-usb-disks). The matrix also scores new and unrecognized
-networks, which SATARK does not collect yet.
+The first nine come from the threat score matrix in the [original
+research](../research/origins.md), which rates events with the DREAD framework. The last
+three are additions, and `shared_disk` is only used for [shared
+disks](#shared-usb-disks). The matrix also scores new and unrecognized networks, which
+SATARK does not collect yet.
 
 Two things differ from the research:
 
@@ -111,8 +118,8 @@ detection. These constants are judgment calls, not calibrated probabilities.
 
 Usual hours are learned from each person's sign-ins, so night-shift staff are not
 flagged for working at night. A time is usual when at least 5% of earlier sign-ins were
-within two hours of it, so repeated late sign-ins soon become usual. A file is confidential when its path contains
-`confidential`, `restricted`, or `secret`.
+within two hours of it, so repeated late sign-ins soon become usual. A file is
+confidential when its path contains `confidential`, `restricted`, or `secret`.
 
 A person's first five active days are never scored, and anything risky in their early
 history becomes part of what is usual for them.
@@ -168,10 +175,9 @@ Both partitions must contain at least `sequence_length` buckets. With the
 defaults (20 steps and 20% validation), supply at least 100 buckets per actor.
 Inference requires at least 20 buckets per actor and scores each window's final
 bucket, including the final bucket in the dataset. The model and scaler are
-shared across actors, but windows never cross actor boundaries. Use consistent
-time intervals; this backend does not resample or fill missing intervals.
-The current insider wide-record normalizer omits entirely zero-activity rows;
-represent those explicitly as zero-count Events if they should be time steps.
+shared across actors, but windows never cross actor boundaries. Activity is
+counted [per hour](../time-series.md), and hours without activity between the first and last
+event count as zero.
 Risk and confidence are heuristic review aids, not calibrated probabilities.
 
 ```bash
@@ -191,12 +197,11 @@ reconstruction-error evidence, and a deliberately moderate explainable score.
 
 ## Choosing between detectors
 
-Use the deterministic detector first when you have a clear activity policy and
-need an immediately inspectable answer. Use the LSTM only with a sufficiently
-large, trusted normal baseline and measure its false-positive behavior against
-held-out telemetry. Run both approaches side by side during evaluation; their
-agreement and disagreement are useful investigation signals.
+Start with the standard detectors: you can check their answers by hand. Use the LSTM
+only with a sufficiently large, trusted normal baseline and measure its false-positive
+behavior against held-out telemetry. Run both approaches side by side during evaluation;
+their agreement and disagreement are useful investigation signals.
 
-Neither detector establishes intent or proves exfiltration. Preserve the event
+No detector can read intent or prove theft. Preserve the event
 IDs, review the original telemetry, and correlate with host, identity, network,
 and case-management context before taking action.

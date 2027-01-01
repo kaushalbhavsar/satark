@@ -1,11 +1,13 @@
 # Getting started
 
+Go from a fresh checkout to your first findings in a few commands.
+
 ## Requirements
 
 - Python 3.12 or later
-- [uv](https://docs.astral.sh/uv/) is recommended for repository development
+- [uv](https://docs.astral.sh/uv/) (recommended)
 
-## Install from a checkout
+## Install
 
 ```bash
 git clone https://github.com/kaushalbhavsar/satark.git
@@ -13,14 +15,13 @@ cd satark
 uv sync --group dev
 ```
 
-Install optional machine-learning dependencies only when using the LSTM
-detector:
+Add the machine-learning packages only if you want the LSTM detector:
 
 ```bash
 uv sync --extra ml
 ```
 
-For a conventional virtual environment:
+Prefer a standard virtual environment?
 
 ```bash
 python -m venv .venv
@@ -29,7 +30,7 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
-## Confirm the installation
+## Check that it works
 
 ```bash
 uv run satark version
@@ -37,20 +38,29 @@ uv run satark list-plugins
 uv run pytest
 ```
 
-`list-plugins` displays the built-in plugin names and their current
-descriptions. Availability does not mean every plugin is feature-complete; see
-the individual plugin pages for their scope.
+`list-plugins` shows the built-in plugins. Only `insider` is a full detector. The
+[others](plugins/index.md#experimental-plugins) are examples to build on.
 
-## Run the included insider example
+## Get your first report
+
+```bash
+uv run satark generate demo --seed 2
+uv run satark scan demo/logs
+```
+
+Open `satark-report.html` to see who ranks first and why. Ready for real data? Point
+`satark scan` at [your own logs](scan.md).
+
+## Run the insider plugin directly
 
 ```bash
 uv run python examples/run_insider_analysis.py
 ```
 
-The script writes sample hourly telemetry, normalizes it, runs the insider
-plugin, prioritizes the findings, and prints their risk and ATT&CK references.
+The script takes sample hourly activity all the way to ranked findings, with their risk and
+ATT&CK references.
 
-You can run the same data through the CLI:
+Or run sample data from the command line:
 
 ```bash
 uv run satark analyze --plugin insider --data examples/data/sample_insider.csv
@@ -61,7 +71,7 @@ Use `--threshold 0.5` to change the engine's elevated-risk cutoff (it defaults t
 `--explain/--no-explain` to control explanation output. Supported CLI input
 formats are CSV, JSON (a list of records), and JSONL (one object per line).
 
-## A minimal library workflow
+## Use it from Python
 
 ```python
 from satark.core.engine import AnalysisEngine
@@ -81,5 +91,4 @@ for finding in result.findings:
     print(finding.detection.title, finding.score.value)
 ```
 
-Continue with [data onboarding](data-onboarding.md) before using operational
-telemetry.
+Before you use real data this way, read [data onboarding](data-onboarding.md).

@@ -1,17 +1,17 @@
 # Scanning logs
 
-`satark scan` reads local log files, finds people who did far more than usual or
-whose actions are risky and out of character, and writes one HTML report. Nothing leaves
-your machine, and the report works offline.
+Point `satark scan` at your logs and find out who to look at first. It spots people who did
+far more than usual, or something risky and out of character, and puts the evidence in one
+HTML report. Nothing leaves your machine, and the report works offline.
 
 ```bash
 uv run satark scan path/to/logs --output report.html
 ```
 
-Give it a file or a folder. Folders are searched for `.csv`, `.json`, `.jsonl`,
+Give it a file or a whole folder, and don't worry about file names: SATARK detects the
+format from the content. Folders are searched for `.csv`, `.json`, `.jsonl`,
 `.ndjson`, `.log`, `.txt`, and `.evtx` files, optionally compressed as `.gz`;
-hidden files are ignored. The format is
-detected from the content, so file names do not matter.
+hidden files are ignored.
 
 ## Supported formats
 
@@ -27,9 +27,10 @@ detected from the content, so file names do not matter.
 
 Reading `.evtx` files needs an extra package: `uv sync --extra windows`.
 
-Some of this activity is only logged when it is switched on: Windows file access
-(4663) and USB events (6416) need audit policies, and S3 object events need
-CloudTrail data events. Windows records USB events under the computer account.
+Check your logging first. Some of this activity is recorded only when it is switched on:
+Windows file access (4663) and USB events (6416) need audit policies, and S3 object
+events need CloudTrail data events. Windows records USB events under the computer
+account.
 
 CEF, LEEF, and Syslog files are recognized but not analyzed yet. The scan lists
 them as skipped. The Microsoft 365, Okta, and CloudTrail adapters have only been tested
@@ -53,14 +54,14 @@ Accounts are not linked across sources: `alice` in Windows and
 - **What was scanned** lists every file and anything that was skipped.
 
 All times are UTC. Scores come from the [insider detector](plugins/insider.md);
-they set an order for review and are not probabilities. A person's first active
+they tell you where to look first and are not probabilities. A person's first active
 hour is never flagged, so include earlier logs as history.
 
 Long scans draw several hours per bar. Detection is always hourly, and a red bar
 contains at least one unusual hour.
 
-The report names people and describes their activity. Store and share it
-accordingly.
+Unusual activity is a reason to look closer, not proof of wrongdoing. The report names
+people, so store and share it with care.
 
 ## Options
 
