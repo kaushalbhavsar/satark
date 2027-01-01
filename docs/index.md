@@ -23,9 +23,10 @@ Plugins own normalization and detection behavior; the core runs them consistentl
 ## Start here
 
 1. [Getting started](getting-started.md) installs SATARK and runs a sample.
-2. [Data onboarding](data-onboarding.md) explains how to prepare telemetry.
-3. [Architecture](architecture.md) describes the execution model.
-4. [Insider threats](plugins/insider.md) documents the implemented detector and
+2. [Scanning logs](scan.md) finds unusual activity in your own logs.
+3. [Data onboarding](data-onboarding.md) explains how to prepare telemetry.
+4. [Architecture](architecture.md) describes the execution model.
+5. [Insider threats](plugins/insider.md) documents the implemented detector and
    optional LSTM workflow.
 
 ## Capability status

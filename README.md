@@ -66,6 +66,15 @@ Then visit:
 - http://localhost:8000/docs/
 - http://localhost:8000/sitemap.xml
 
+### Scan your logs
+
+```bash
+uv sync
+uv run satark scan path/to/logs
+```
+
+This finds people with unusual USB or file activity and writes `satark-report.html`, a single offline file with the evidence for every score. See [Scanning logs](docs/scan.md) for supported formats.
+
 ### Quick demo (insider plugin)
 
 ```bash

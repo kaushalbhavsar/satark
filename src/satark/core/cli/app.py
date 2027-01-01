@@ -8,6 +8,7 @@ from typing import Annotated, Any
 
 import typer
 from rich.console import Console
+from rich.markup import escape
 from rich.table import Table
 
 from satark import __version__
@@ -130,6 +131,85 @@ def analyze(
             console.print(f"\n[bold]{finding.detection.title}[/bold]")
             console.print(why_malicious(finding.detection, finding.score))
             console.print(finding.explanation)
+
+
+@app.command()
+def scan(
+    path: Annotated[
+        Path, typer.Argument(exists=True, help="Log file, or a folder to search for logs")
+    ],
+    output: Annotated[
+        Path, typer.Option("--output", "-o", dir_okay=False, help="Where to write the HTML report")
+    ] = Path("satark-report.html"),
+    threshold: Annotated[
+        float | None,
+        typer.Option(
+            "--threshold",
+            "-t",
+            min=0.0,
+            max=1.0,
+            help="Elevated risk threshold [default: SATARK_RISK_THRESHOLD or 0.7]",
+        ),
+    ] = None,
+) -> None:
+    """Find people with unusual activity in local logs and write an HTML report."""
+    from satark.scan import scan as run_scan
+    from satark.scan.report import render_report
+
+    settings = load_settings() if threshold is None else load_settings(risk_threshold=threshold)
+    result = run_scan(path, settings)
+
+    for source in result.files:
+        if source.problem:
+            lost = f"{source.skipped:,} of {source.records:,} records skipped; "
+            console.print(
+                f"[yellow]{_safe(source.path)}:[/yellow] "
+                f"{lost if source.skipped else ''}{_safe(source.problem)}"
+            )
+    if not result.events:
+        console.print(f"[red]No usable events found in {_safe(path)}.[/red]")
+        raise typer.Exit(code=1)
+
+    if result.people:
+        table = Table(title="People with unusual activity")
+        for column in ("Person", "Risk", "Most unusual hour (UTC)", "Activity", "Usual"):
+            table.add_column(column)
+        for person in result.people[:10]:
+            peak = person.unusual_hours[0]
+            table.add_row(
+                _safe(person.name),
+                f"{person.risk:.2f}" + (" elevated" if person.elevated else ""),
+                f"{peak.start:%Y-%m-%d %H:%M}",
+                f"{peak.observed:g} {peak.signal} events",
+                f"{peak.baseline:g}",
+            )
+        console.print(table)
+        if len(result.people) > 10:
+            console.print(f"...and {len(result.people) - 10} more in the report.")
+    else:
+        console.print("[green]No unusual activity found.[/green]")
+    console.print(
+        f"Analyzed {result.events:,} events for {result.people_seen:,} "
+        f"{'person' if result.people_seen == 1 else 'people'} "
+        f"with USB or file activity."
+    )
+    if result.people_without_history:
+        console.print(
+            f"{result.people_without_history:,} had only one active hour, "
+            "so there was nothing to compare it with."
+        )
+    try:
+        output.write_text(render_report(result), encoding="utf-8")
+    except OSError as exc:
+        raise typer.BadParameter(f"Cannot write report: {exc}", param_hint="--output") from exc
+    console.print(f"Report: {_safe(output)}")
+
+
+def _safe(value: object) -> str:
+    """Make log-controlled text safe to print: no Rich markup or terminal escapes."""
+    return escape(
+        "".join(c if c.isprintable() else "\N{REPLACEMENT CHARACTER}" for c in str(value))
+    )
 
 
 @app.command()

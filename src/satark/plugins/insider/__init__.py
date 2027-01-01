@@ -14,10 +14,10 @@ Implements the SATARK plugin contract. Detection is statistical and rule-based
 
 from __future__ import annotations
 
+from bisect import insort
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from statistics import median
 from typing import Any
 
 from satark.core.events import Event, EventCategory, parse_timestamp
@@ -31,6 +31,8 @@ from satark.scoring.confidence import evidence_confidence
 from satark.scoring.risk import aggregate_score
 from satark.timeseries import TimeSeriesPoint, build_time_series
 
+# Every insider score starts here before its factors are added.
+BASE_RISK = 0.1
 _FILE_CATEGORIES = (EventCategory.FILE_READ, EventCategory.FILE_WRITE)
 _USB_CATEGORIES = (EventCategory.USB_INSERTION,)
 
@@ -341,7 +343,7 @@ class InsiderThreatPlugin(Plugin):
             ),
             evidence=detection.evidence,
             references=references,
-            baseline=0.1,
+            baseline=BASE_RISK,
         )
 
     @staticmethod
@@ -359,9 +361,12 @@ class InsiderThreatPlugin(Plugin):
         """
         values = [sum(point.values[category] for category in categories) for point in points]
         spikes: list[_Spike] = []
+        earlier = values[:1]  # kept sorted so that long histories stay fast
         for index in range(1, len(values)):
             observed = values[index]
-            baseline = median(values[:index])
+            middle = len(earlier) // 2
+            baseline = (earlier[middle] + earlier[~middle]) / 2
+            insort(earlier, observed)
             ratio = observed / max(baseline, 1.0)
             if ratio >= threshold and observed >= min_activity:
                 spikes.append(_Spike(points[index].bucket_start, observed, baseline, ratio))

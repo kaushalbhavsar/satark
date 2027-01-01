@@ -42,3 +42,6 @@ public/
 
 # Local demo recordings
 artifacts/
+
+# Scan reports contain personal data
+satark-report.html
