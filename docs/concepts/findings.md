@@ -1,9 +1,8 @@
 # Findings
 
-A `Finding` is the end-to-end output an analyst sees: a reproducible detection,
-an explainable score, and an explanation. Findings are immutable Pydantic
-models and can be serialized with `model_dump(mode="json")` or
-`model_dump_json()`.
+A `Finding` is what you act on: what happened, how risky it is, and why SATARK says so.
+Findings are immutable Pydantic models and can be serialized with
+`model_dump(mode="json")` or `model_dump_json()`.
 
 ## Composition
 

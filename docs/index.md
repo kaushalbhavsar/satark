@@ -1,36 +1,44 @@
 # SATARK Documentation
 
-SATARK (Scalable Automated Technology for Analysis and Ranking of Known Threats)
-finds unusual and risky activity by insiders in your logs, and is a Python framework
-for building security analytics that an analyst can inspect.
-It provides a shared event schema, plugin lifecycle, evidence model, transparent
-risk scoring, knowledge references, lightweight graph utilities, and an optional
-AI layer for writing assistance.
+**Catch insider threats hiding in your logs.** SATARK learns how each person normally
+works, flags what changed, and shows you the evidence. It's open source and runs
+entirely on your computer.
 
-SATARK is currently an alpha project. The insider plugin contains the most
-substantial detection logic. The other built-in domain plugins are deliberately
-small heuristics intended as extension examples, not complete detection products.
-
-## What SATARK does
-
-```text
-Raw telemetry → normalized Events → reproducible Detections
-              → evidence-backed Scores → analyst-facing Findings
+```bash
+git clone https://github.com/kaushalbhavsar/satark.git
+cd satark
+uv sync
+uv run satark generate demo --seed 2
+uv run satark scan demo/logs
 ```
 
-The core does not parse vendor-specific schemas or decide what is malicious.
-Plugins own normalization and detection behavior; the core runs them consistently.
+Two commands after the install, you have a simulated office and a report that ranks who
+to look at first. Then [scan your own logs](scan.md).
 
-## Start here
+## Find your way
 
-1. [Getting started](getting-started.md) installs SATARK and runs a sample.
-2. [Scanning logs](scan.md) finds unusual activity in your own logs.
-3. [Data onboarding](data-onboarding.md) explains how to prepare telemetry.
-4. [Architecture](architecture.md) describes the execution model.
-5. [Insider threats](plugins/insider.md) documents the implemented detector and
-   optional LSTM workflow.
+| You want to | Read |
+| --- | --- |
+| Install SATARK and try it | [Getting started](getting-started.md) |
+| Find unusual activity in your logs | [Scanning logs](scan.md) |
+| Understand a score, or set your own | [Insider threats](plugins/insider.md) |
+| See what it catches, misses, and gets wrong | [Synthetic data](synthetic-data.md#what-the-detector-finds-today) |
+| Prepare your own data | [Data onboarding](data-onboarding.md) |
+| Build on SATARK | [Architecture](architecture.md) and [Plugin contract](concepts/plugins.md) |
 
-## Capability status
+## How it works
+
+```text
+Raw logs → Events → Detections → Scores → Findings
+```
+
+Plugins turn each source into the same kind of event and decide what stands out. The core
+runs every plugin the same way, and every score arrives with its evidence.
+
+## What's ready
+
+SATARK is an alpha release, and its APIs may change. The insider plugin is the real
+detector. The other built-in plugins are small examples to build on, not finished products.
 
 | Area | Current capability | Maturity |
 | --- | --- | --- |
@@ -43,16 +51,15 @@ Plugins own normalization and detection behavior; the core runs them consistentl
 | Graph utilities | Entity graph, timeline, simple path discovery | Implemented utility layer |
 | AI | Optional summaries and recommendations | No model provider included |
 
-## Principles
+## What we stand by
 
-- **Detections are reproducible.** A plugin's `detect()` method must run without
-  an LLM.
+- **Same logs, same answer.** A plugin's `detect()` method must run without an LLM.
 - **Scores show their work.** A number without factors, evidence, and reasoning
   is not a SATARK score.
-- **Raw telemetry is quarantined.** Preserve it for investigation, but rely on
-  normalized fields for reusable logic.
-- **AI assists the analyst.** It may summarize a finding or suggest follow-up
-  work; it does not alter a detection or make a score authoritative.
+- **Rules use normalized fields.** Keep the raw record for investigation, but never
+  build reusable logic on it.
+- **AI assists, and you decide.** It may summarize a finding or suggest next steps. It
+  never changes a detection or a score.
 
-See the [API reference](api/index.md) for the public Python surfaces and
-[research origins](research/origins.md) for project provenance.
+Look up the Python classes in the [API reference](api/index.md), or read the
+[research](research/origins.md) behind SATARK.

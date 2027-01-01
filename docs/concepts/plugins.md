@@ -1,7 +1,7 @@
 # Plugin contract
 
-Plugins implement a shared lifecycle and inherit from the abstract `Plugin`
-base class:
+Write one class and SATARK runs it for you. Every plugin inherits from `Plugin` and follows
+the same five stages:
 
 ```text
 collect → normalize → detect → score → explain
@@ -17,11 +17,13 @@ collect → normalize → detect → score → explain
 
 ## Independence
 
-Plugins **must not** depend directly on each other. Share only core models and utilities (`satark.core`, `satark.scoring`, `satark.rules`, `satark.knowledge`, `satark.graph`).
+Plugins **must not** depend directly on each other. Share only core models and utilities
+(`satark.core`, `satark.scoring`, `satark.rules`, `satark.knowledge`, `satark.graph`).
 
 ## AI is optional
 
-AI may assist with summarization, explanation enrichment, investigation help, reporting, and recommendations. Detections must remain reproducible without an LLM.
+AI may assist with summarization, explanation enrichment, investigation help, reporting,
+and recommendations. Detections must remain reproducible without an LLM.
 
 ## Registry
 

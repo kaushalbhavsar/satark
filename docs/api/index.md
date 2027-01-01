@@ -1,8 +1,7 @@
 # API reference
 
-This page generates reference material from the implementation. The stable
-conceptual API is the event → detection → score → finding flow; individual
-classes remain subject to alpha-version changes.
+Generated straight from the code. The event → detection → score → finding flow is here to
+stay; individual classes may change during the alpha.
 
 ## Typical imports
 

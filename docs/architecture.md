@@ -1,8 +1,8 @@
 # Architecture
 
-SATARK separates a domain-agnostic core from domain plugins. The boundary is
-intentional: core code operates on common models, while a plugin knows how to
-interpret a particular telemetry domain.
+SATARK has one core and many plugins, with a firm line between them. The core runs the
+analysis and knows nothing about any one security area. Each plugin knows its own area and
+nothing about the others. That is what lets you add a detector without touching the rest.
 
 ## Package layout
 
@@ -70,9 +70,10 @@ recommendations. They do not run inside a plugin's detection stage. The
 included `NullLLM` and `EchoLLM` are safe defaults/test doubles; applications
 must provide their own real `LLMClient` implementation.
 
-The `AnalysisEngine` registers plugins, stores events, and runs pipelines. Plugins never call each other.
+The `AnalysisEngine` registers plugins, stores events, and runs pipelines. Plugins never
+call each other.
 
-## Related concepts
+## Go deeper
 
 - [Events](concepts/events.md)
 - [Findings](concepts/findings.md)

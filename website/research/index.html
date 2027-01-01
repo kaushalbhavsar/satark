@@ -6,13 +6,13 @@
     <title>Research — SATARK</title>
     <meta
       name="description"
-      content="Confirmed SATARK-related research: insider threat prediction, behavioral analysis, malware detection, web security, thesis work, and patent filings."
+      content="The research behind SATARK: papers, a PhD thesis, and a patent, and which of those ideas you can run today."
     />
     <link rel="canonical" href="https://satark.org/research/" />
     <meta property="og:title" content="Research — SATARK" />
     <meta
       property="og:description"
-      content="Peer-reviewed papers, conference work, thesis, and patent references behind the SATARK security analytics framework."
+      content="Papers, a PhD thesis, and a patent, and which of those ideas you can run today."
     />
     <meta property="og:url" content="https://satark.org/research/" />
     <meta property="og:type" content="website" />
@@ -33,7 +33,7 @@
         <a class="brand" href="../">
           <img class="brand__logo" src="../assets/logo.jpg" alt="SATARK logo" width="32" height="32" />
           <span class="brand__mark">SATARK</span>
-          <span class="brand__tag">security analytics</span>
+          <span class="brand__tag">insider threat detection</span>
         </a>
         <button
           class="nav-toggle"
@@ -67,9 +67,8 @@
         <div class="container">
           <h1>Research</h1>
           <p>
-            SATARK’s open-source rebuild is grounded in peer-reviewed and conference research on
-            insider threat prediction, behavioral analysis, malware techniques, and web security.
-            This page lists the papers, and shows which of their ideas are in the code.
+            SATARK comes from a decade of published work on insider threats, not guesswork. Read the
+            papers, then see which of their ideas you can run today.
           </p>
         </div>
       </header>
@@ -77,37 +76,35 @@
       <section class="section">
         <div class="container split">
           <article class="panel">
-            <h2>Original SATARK research</h2>
+            <h2>Where it began</h2>
             <p>
-              Early architecture and incident-response work established detection of insider cyber
-              threats as a primary research direction (2012 onward), later formalized in behavioral
-              prediction studies and doctoral research.
+              The first paper, in 2012, set out how to detect insider threats and respond to them.
+              Studies of behavior and a PhD followed.
             </p>
             <p>
-              See also
-              <a href="../docs/research/origins/">Research origins in the documentation</a>.
+              <a href="../docs/research/origins/">See the full research record</a>.
             </p>
           </article>
           <article class="panel">
-            <h2>Insider threat research</h2>
+            <h2>Behavior gives insiders away</h2>
             <p>
-              Behavioral analysis for predicting and detecting insider threats — including deep
-              learning approaches and Windows forensic analysis — forms the core of the SATARK
-              research lineage.
+              Insiders already have access, so the warning sign is a change in what they do. The
+              research tracks that change with behavioral analysis, deep learning, and Windows
+              forensics.
             </p>
           </article>
           <article class="panel">
-            <h2>Threat scoring</h2>
+            <h2>Rank, don’t label</h2>
             <p>
-              Transparent risk scoring with contributing factors, evidence, confidence, reasoning,
-              and knowledge references — not unexplained numeric scores.
+              A yes-or-no verdict hides too much. SATARK scores risk and shows what went into the
+              score.
             </p>
           </article>
           <article class="panel">
-            <h2>Explainable security analytics</h2>
+            <h2>Always answer “why?”</h2>
             <p>
-              Detections should answer “why was this classified as malicious?” AI may assist with
-              summaries, but detections must remain reproducible without an LLM.
+              Every finding explains itself. AI can help write a summary, but it never makes the
+              detection.
             </p>
           </article>
         </div>
@@ -117,7 +114,7 @@
         <div class="container">
           <h2 class="section__title">Publications</h2>
           <p class="section__lede">
-            Machine-readable source:
+            Citing SATARK? Get the BibTeX:
             <a href="references.bib"><code>references.bib</code></a>.
           </p>
 
@@ -254,8 +251,8 @@
             </li>
           </ul>
 
-          <h2 class="section__title">From research to code</h2>
-          <p class="section__lede">What the open-source version implements, and what it does not.</p>
+          <h2 class="section__title">From paper to code</h2>
+          <p class="section__lede">What you can run today, and what’s still to build.</p>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Research ideas and their implementation">
             <table class="data-table">
               <thead>
@@ -274,10 +271,10 @@
             </table>
           </div>
 
-          <h2 class="section__title section__title--follow">Experiments</h2>
+          <h2 class="section__title section__title--follow">How well does it work?</h2>
           <p class="section__lede">
-            <code>satark generate</code> simulates an office and plants labelled insiders. These are
-            results from 30 datasets that were not used during development.
+            We planted insiders in 30 simulated offices that were never used during development,
+            then counted what SATARK found and what it got wrong.
           </p>
           <div class="table-scroll" tabindex="0" role="region" aria-label="Detection results on simulated data">
             <table class="data-table">
@@ -296,8 +293,8 @@
             </table>
           </div>
           <p class="section__lede section__lede--follow">
-            These are simulated people, so the numbers show strengths and weaknesses, not accuracy in
-            a real office. See <a href="../docs/synthetic-data/">how the data is made</a>. The early
+            These are simulated people, so the numbers show strengths and weaknesses, not accuracy
+            in a real office. See <a href="../docs/synthetic-data/">how the data is made</a>. The early
             LSTM script is kept at <code>examples/legacy/lstm_usb_anomaly.py</code>.
           </p>
         </div>

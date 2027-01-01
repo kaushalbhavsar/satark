@@ -5,14 +5,14 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Architecture — SATARK</title>
     <meta
-      name="description"
-      content="How SATARK works: domain plugins normalize telemetry into Events, then the AnalysisEngine runs detect → score → explain to produce Findings."
+      name="description" content="How SATARK turns raw logs into findings you can check: plugins
+      normalize each source into events, then the engine detects, scores, and explains."
     />
     <link rel="canonical" href="https://satark.org/architecture/" />
     <meta property="og:title" content="Architecture — SATARK" />
     <meta
       property="og:description"
-      content="Plugin-first security analytics: telemetry → Events → detections → explainable Findings."
+      content="One clear path from raw logs to findings you can check."
     />
     <meta property="og:url" content="https://satark.org/architecture/" />
     <meta property="og:type" content="website" />
@@ -33,7 +33,7 @@
         <a class="brand" href="../">
           <img class="brand__logo" src="../assets/logo.jpg" alt="SATARK logo" width="32" height="32" />
           <span class="brand__mark">SATARK</span>
-          <span class="brand__tag">security analytics</span>
+          <span class="brand__tag">insider threat detection</span>
         </a>
         <button
           class="nav-toggle"
@@ -67,9 +67,9 @@
         <div class="container">
           <h1>Architecture</h1>
           <p>
-            SATARK separates a domain-agnostic core from independent domain plugins. Telemetry is
-            normalized into Events, then the engine runs
-            <strong>detect → score → explain</strong> to produce Findings.
+            One clear path from raw logs to findings you can check. Plugins turn every source into
+            the same kind of event. The core then runs <strong>detect → score → explain</strong>,
+            the same way every time.
           </p>
         </div>
       </header>
@@ -78,8 +78,8 @@
         <div class="container">
           <h2 class="section__title" id="how-title">How it works</h2>
           <p class="section__lede">
-            Solid neon edges are the critical path. Amber outlines mark supporting layers—rules,
-            knowledge, graph correlation, and optional AI enrichment.
+            Follow the red path from log to finding. The amber parts add rules, knowledge, graphs,
+            and optional AI. None of them is needed for a result.
           </p>
 
           <figure class="diagram-frame" aria-labelledby="arch-caption">
@@ -126,9 +126,8 @@ flowchart TB
   linkStyle default stroke:#ff4d54,stroke-width:2px
             </pre>
             <figcaption id="arch-caption" class="diagram-frame__caption">
-              End-to-end flow: plugins normalize telemetry; the core stores Events and runs the
-              analysis pipeline; supporting modules feed detection, scoring, and outputs without
-              owning the critical path.
+              Plugins normalize the logs. The core stores the events and runs the analysis.
+              Supporting modules add to the results.
             </figcaption>
           </figure>
         </div>
@@ -136,9 +135,9 @@ flowchart TB
 
       <section class="section" aria-labelledby="demo-title">
         <div class="container">
-          <h2 class="section__title" id="demo-title">Working demo</h2>
+          <h2 class="section__title" id="demo-title">See it run</h2>
           <p class="section__lede">
-            The insider plugin scanning two months of logs from 20 simulated people.
+            Two months of logs, 20 simulated people, one command.
           </p>
           <figure class="shot">
             <video
@@ -156,8 +155,8 @@ flowchart TB
               <a href="../assets/video/satark-demo.mp4">Download the demo video</a>.
             </video>
             <figcaption class="shot__caption" id="demo-video-caption">
-              38 seconds, no sound: generate logs for an imaginary office, scan them, see who ranks
-              first, follow one USB disk between two people, and see how the score was calculated.
+              Watch SATARK trace one USB disk between two people, and show how it scored them. 38
+              seconds, no sound.
             </figcaption>
           </figure>
           <div class="shot-grid">
@@ -170,7 +169,7 @@ flowchart TB
                 height="1248"
                 loading="lazy"
               />
-              <figcaption class="shot__caption"><code>satark generate</code> simulates the logs, and <code>satark scan</code> ranks the people in them.</figcaption>
+              <figcaption class="shot__caption"><code>satark generate</code> creates the office. <code>satark scan</code> finds who stands out.</figcaption>
             </figure>
             <figure class="shot">
               <img
@@ -181,11 +180,11 @@ flowchart TB
                 height="808"
                 loading="lazy"
               />
-              <figcaption class="shot__caption">One incident from the report. SATARK follows each USB disk by its serial number.</figcaption>
+              <figcaption class="shot__caption">SATARK follows each USB disk by its serial number, even between people.</figcaption>
             </figure>
           </div>
           <p class="section__lede section__lede--follow">
-            Reproduce it after <code>uv sync</code>:
+            Run it yourself after <code>uv sync</code>:
             <code>uv run satark generate demo --seed 2</code>, then
             <code>uv run satark scan demo/logs</code>.
           </p>
@@ -195,26 +194,26 @@ flowchart TB
       <section class="section section--tight" aria-labelledby="layers-title">
         <div class="container split">
           <div class="panel">
-            <h2 class="section__title section__title--sm" id="layers-title">Core invariants</h2>
+            <h2 class="section__title section__title--sm" id="layers-title">Rules we don’t break</h2>
             <ul class="list-plain">
-              <li>Everything becomes an <strong>Event</strong> before scoring</li>
-              <li>The core stays domain-agnostic</li>
-              <li>Plugins never import each other</li>
-              <li>Detections remain reproducible without AI</li>
-              <li>Scores carry factors, evidence, confidence, and references</li>
+              <li>Every log becomes an <strong>event</strong> before it’s scored</li>
+              <li>The core knows nothing about any one security area</li>
+              <li>Plugins never depend on each other</li>
+              <li>Detection works, and repeats, without AI</li>
+              <li>No score without its reasons, evidence, and confidence</li>
             </ul>
           </div>
           <div class="panel">
-            <h2 class="section__title section__title--sm">Where to dig deeper</h2>
+            <h2 class="section__title section__title--sm">Go deeper</h2>
             <p>
-              Package layout, API details, and plugin contracts live in the docs:
+              Get the package layout, APIs, and plugin contract in the docs:
               <a href="../docs/architecture/">Architecture guide</a>,
               <a href="../docs/concepts/plugins/">Plugins</a>,
               <a href="../docs/concepts/scoring/">Scoring</a>, and
               <a href="../docs/concepts/findings/">Findings</a>.
             </p>
             <p>
-              Example domain plugin today:
+              The most complete plugin today is
               <a href="../docs/plugins/insider/">insider</a> (activity spikes, risky events, and shared USB disks).
             </p>
           </div>

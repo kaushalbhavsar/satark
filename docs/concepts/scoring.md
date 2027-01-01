@@ -1,8 +1,8 @@
 # Scoring
 
-SATARK does not treat a risk score as a verdict. A `ScoreBreakdown` always
-contains a bounded risk value, confidence, factors, evidence, reasoning, and
-optional knowledge references.
+A score is where you start looking, not a verdict. That is why SATARK never gives you a
+bare number. A `ScoreBreakdown` always contains a bounded risk value, confidence,
+factors, evidence, reasoning, and optional knowledge references.
 
 Every score should include:
 
@@ -55,5 +55,4 @@ evidence details.
 
 ## Design rule
 
-If a detector cannot explain why a score is elevated, it is not ready for
-SATARK.
+If a detector cannot explain why a score is elevated, it is not ready for SATARK.

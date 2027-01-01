@@ -2,15 +2,44 @@
 
 **Scalable Automated Technology for Analysis and Ranking of Known Threats**
 
-SATARK is an open-source security analytics framework focused on **explainable insider-threat detection**. It compares each person's activity with their own history and shows the evidence behind every score.
+**Catch insider threats hiding in your logs.** SATARK learns how each person normally works, flags what changed, and shows you the evidence. It's open source and runs entirely on your computer.
 
-The `insider` plugin is the supported detector. The malware, phishing, web, email, cloud, and identity plugins are **experimental** placeholders that only match events already tagged as suspicious.
+## Try it now
 
-This repository is an example implementation of the research in the PhD thesis *Prediction of Insider Cyber Threats using Behavioral Analysis*. See [Research origins](docs/research/origins.md).
+Requires Python 3.12+ and [uv](https://docs.astral.sh/uv/).
 
-> Current status: **early open-source rebuild (alpha)**. APIs and packaging may change.
+```bash
+git clone https://github.com/kaushalbhavsar/satark.git
+cd satark
+uv sync
+uv run satark generate demo --seed 2
+uv run satark scan demo/logs
+```
 
-The official SATARK website and documentation are published at [https://satark.org](https://satark.org).
+`generate` simulates an office with a few planted insiders. `scan` finds who stands out and writes `satark-report.html`, a single offline file with the evidence for every score.
+
+![SATARK report ranking simulated people by risk, with the main reason for each](website/assets/images/demo/report-ranking.png)
+
+## Scan your own logs
+
+```bash
+uv run satark scan path/to/logs
+```
+
+SATARK reads Microsoft 365, Windows, Okta, AWS CloudTrail, OCSF, and SATARK host agent logs, and detects the format for you. See [Scanning logs](docs/scan.md) for supported formats and their limits.
+
+## Know before you rely on it
+
+- SATARK is an **alpha** release. APIs and packaging may change.
+- In simulated tests it finds the planted thefts, and it also raises false alarms. See [the full results](docs/synthetic-data.md#what-the-detector-finds-today).
+- Unusual activity is a reason to look closer, not proof of wrongdoing.
+- The `insider` plugin is the supported detector. The malware, phishing, web, email, cloud, and identity plugins are **experimental** placeholders that only match events already tagged as suspicious.
+
+## Backed by research
+
+This repository is an example implementation of the PhD thesis *Prediction of Insider Cyber Threats using Behavioral Analysis*. See [Research origins](docs/research/origins.md).
+
+## Links
 
 - Website: [https://satark.org/](https://satark.org/)
 - Documentation: [https://satark.org/docs/](https://satark.org/docs/)
@@ -32,9 +61,7 @@ satark/
 └── pyproject.toml
 ```
 
-## Installation
-
-Requires Python 3.12+.
+## Install for development
 
 ```bash
 git clone https://github.com/kaushalbhavsar/satark.git
@@ -68,24 +95,6 @@ Then visit:
 - http://localhost:8000/docs/
 - http://localhost:8000/sitemap.xml
 
-### Scan your logs
-
-```bash
-uv sync
-uv run satark scan path/to/logs
-```
-
-This finds people with unusual activity or risky events, such as copying confidential files to USB, and writes `satark-report.html`, a single offline file with the evidence for every score. See [Scanning logs](docs/scan.md) for supported formats.
-
-### Try it on synthetic logs
-
-```bash
-uv run satark generate data/synthetic
-uv run satark scan data/synthetic/logs
-```
-
-`generate` simulates an office and plants labelled insider scenarios in it. See [Synthetic data](docs/synthetic-data.md).
-
 ### Quick demo (insider plugin)
 
 ```bash
@@ -99,8 +108,6 @@ Or run the scripted demo:
 ```bash
 ./scripts/demo_insider.sh
 ```
-
-Screenshots from this run are embedded on the website ([architecture page](https://satark.org/architecture/) and homepage) under `website/assets/images/demo/`.
 
 ### Tests
 

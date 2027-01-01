@@ -6,13 +6,13 @@
     <title>History — SATARK</title>
     <meta
       name="description"
-      content="The history of SATARK from its 2011 origins through insider threat detection, academic validation, PhD research, and the current open-source framework rebuild."
+      content="How SATARK grew from a 2011 web security idea into an insider threat product, a PhD, and an open-source project."
     />
     <link rel="canonical" href="https://satark.org/history/" />
     <meta property="og:title" content="History — SATARK" />
     <meta
       property="og:description"
-      content="From web security services in 2011 through academic validation and a defended PhD thesis to today’s open-source SATARK framework."
+      content="From a 2011 idea to a product, a PhD, and an open-source project."
     />
     <meta property="og:url" content="https://satark.org/history/" />
     <meta property="og:type" content="website" />
@@ -33,7 +33,7 @@
         <a class="brand" href="../">
           <img class="brand__logo" src="../assets/logo.jpg" alt="SATARK logo" width="32" height="32" />
           <span class="brand__mark">SATARK</span>
-          <span class="brand__tag">security analytics</span>
+          <span class="brand__tag">insider threat detection</span>
         </a>
         <button
           class="nav-toggle"
@@ -67,9 +67,8 @@
         <div class="container">
           <h1>History</h1>
           <p>
-            From early web security work in 2011 through academic validation, deep-learning research,
-            and a defended PhD thesis—to an open-source security analytics framework at
-            <a href="https://satark.org/">satark.org</a>.
+            One question since 2013: how do you spot a threat from someone you already trust? It has
+            driven a product, a PhD, and now an open-source project.
           </p>
         </div>
       </header>
@@ -80,29 +79,22 @@
           <ol class="timeline">
             <li class="timeline__item">
               <span class="timeline__meta">2011</span>
-              <h3 class="timeline__title">The Origins of Satark</h3>
+              <h3 class="timeline__title">Project Satark Begins</h3>
               <p class="timeline__body">
-                In December 2011, Kaushal Bhavsar introduced the initial vision for Project Satark
-                alongside team members Shanky Sachdeva and Hiren Chauhan. Originally conceived to
-                provide web security services and on-demand website security assessments, the team
-                quickly laid the foundational groundwork. By mid-December, they had developed the
-                project’s branding, including its first logo, and crafted multiple presentations
-                tailored for both technical and non-technical audiences.
+                In December 2011, Kaushal Bhavsar started Project Satark with Shanky Sachdeva and
+                Hiren Chauhan. The plan was web security: services and on-demand website
+                assessments. Within weeks the team had its branding, a first logo, and a pitch for both
+                technical and non-technical audiences.
               </p>
             </li>
             <li class="timeline__item">
               <span class="timeline__meta">2013</span>
-              <h3 class="timeline__title">The Pivot to Insider Threat Detection</h3>
+              <h3 class="timeline__title">The Turn to Insider Threats</h3>
               <p class="timeline__body">
-                The project’s core mission crystallized in 2013. Following an unsuccessful attempt
-                to acquire the “satark.com” domain from Sanjiv Chhabra in August due to a pricing
-                disagreement, the team secured an alternative domain and officially pivoted their
-                focus. In September 2013, Satark was formally introduced as a dedicated insider
-                threat detection system designed to combat sabotage, fraud, and intellectual
-                property theft. The software was engineered to meticulously track employee activity
-                across programs, files, and USB devices to identify internal risks. By the end of
-                the year, Vatsal Parekh had collaborated to finalize a comprehensive Satark Case
-                Study, cementing the product’s new direction.
+                In September 2013, Satark found its mission. It relaunched as an insider threat
+                detection system, built to stop sabotage, fraud, and intellectual property theft by
+                tracking activity across programs, files, and USB devices. By the end of the year,
+                Vatsal Parekh had helped complete a Satark case study.
               </p>
               <figure class="timeline__media">
                 <img
@@ -120,15 +112,14 @@
               <span class="timeline__meta">December 2013</span>
               <h3 class="timeline__title">The First Prototype</h3>
               <p class="timeline__body">
-                An introduction written by Vatsal Parekh in December 2013 describes the first
-                prototype. A Windows client recorded the programs, files, USB devices, and system and
-                network changes on each computer. It deliberately left out keystrokes, so that
-                passwords stayed private.
+                The first prototype ran on Windows and recorded programs, files, USB devices, and
+                system and network changes. It never recorded keystrokes, so passwords stayed
+                private. Vatsal Parekh documented it that December.
               </p>
               <p class="timeline__body">
-                Records were synchronized to the cloud, where they could not be erased locally. When a
-                computer was offline, they were encrypted and kept until it reconnected. The prototype
-                could already sort people by risk and chart their activity.
+                Records went to the cloud, out of reach of anyone trying to erase them. Offline
+                computers encrypted theirs and sent them later. Even then, Satark could sort people
+                by risk and chart their activity.
               </p>
               <blockquote class="timeline__quote">
                 But data isn’t the problem. People are.
@@ -149,10 +140,10 @@
             </li>
             <li class="timeline__item">
               <span class="timeline__meta">26 May 2014</span>
-              <h3 class="timeline__title">USB Device Audit Trail for Compliance</h3>
+              <h3 class="timeline__title">Every USB Device, on Record</h3>
               <p class="timeline__body">
-                Satark positioned USB monitoring as a core compliance capability—helping
-                organizations track removable media usage and retain an audit trail for IT security.
+                Satark gave organizations a complete trail of USB devices: what was plugged in,
+                where, and when.
               </p>
               <blockquote class="timeline__quote">
                 Is fear of data theft lurking on the back of your mind? Satark helps you track usage
@@ -169,119 +160,95 @@
                   loading="lazy"
                 />
                 <figcaption class="timeline__media-caption">
-                  Product UI: computer search, date filters, and per-host USB device identification
-                  (example host Node002).
+                  The USB audit trail for one computer, with search and date filters.
                 </figcaption>
               </figure>
             </li>
             <li class="timeline__item">
               <span class="timeline__meta">2014–2015</span>
-              <h3 class="timeline__title">Commercial Expansion and Mobile Development</h3>
+              <h3 class="timeline__title">To Market, and to Mobile</h3>
               <p class="timeline__body">
-                Satark’s commercial footprint expanded significantly throughout 2014. The year
-                began with the distribution of the official Satark Whitepaper in January, followed
-                by its first product brochure being featured in the SoftwareSuggest database in
-                April. The project actively recruited new talent, outlining internship terms for
-                Jaymin Suthar, and coordinated with Bhargav Bhavsar of 9Solve Solutions to
-                establish regional INR pricing strategies.
+                Satark went to market in 2014, with a whitepaper in January and a SoftwareSuggest
+                listing in April. Jaymin Suthar joined the team, and Bhargav Bhavsar of 9Solve
+                Solutions worked on pricing for India.
               </p>
               <p class="timeline__body">
-                In 2015, the platform broadened its technological capabilities. The addition of
-                intern Priyank Mal bolstered the team’s data analytics expertise, paving the way
-                for mobile innovation. By June, the team successfully initiated a demo for
-                “Satark&nbsp;@mobile,” a GPS tracking application, delivering the first APK
-                directly to a client.
+                In 2015, Priyank Mal strengthened the data analytics work. By June, a client was
+                trying the first build of “Satark&nbsp;@mobile,” a GPS tracking app.
               </p>
             </li>
             <li class="timeline__item">
               <span class="timeline__meta">2016</span>
-              <h3 class="timeline__title">Academic Validation &amp; Platform Growth</h3>
+              <h3 class="timeline__title">The Idea Is Published</h3>
               <p class="timeline__body">
-                In January 2016, an updated presentation (“Satark2015”) re-positioned the system as
-                a Comprehensive Insider Threat Detection and Management Platform. In May 2016, an
-                updated Case Study was released detailing real-world deployment scenarios.
+                Satark grew into a full insider threat detection and management platform, and a new
+                case study in May 2016 described how it was deployed.
               </p>
               <p class="timeline__body">
-                Simultaneously, the underlying core technology achieved academic validation. The
-                paper
+                The thinking behind it reached print the same year. The paper
                 <cite
                   >“An Insider Cyber Threat Prediction Mechanism Based on Behavioral Analysis”</cite
-                >, co-authored by Kaushal Bhavsar and Prof. Bhushan H. Trivedi, was presented at
-                the International Conference on ICT for Sustainable Development (ICT4SD 2015) and
-                published in the Springer AISC series in 2016. The paper detailed Satark’s novel
-                methodology: evaluating behavioral precursors (unmet expectations, disgruntlement)
-                alongside technical precursors (masquerading, system exploitation) to assign users
-                a dynamic “Threat-Rank” on a scale of 1 to 10.
+                >, by Kaushal Bhavsar and Prof. Bhushan H. Trivedi, was presented at ICT4SD 2015 and
+                published by Springer in 2016. Its idea: read the warning signs in how people behave
+                and how they use systems, and give each person a “Threat-Rank” from 1 to 10.
                 <a href="../research/papers/bhavsar-trivedi-2016-manuscript.pdf"
                   >Read the authors’ manuscript (PDF)</a
                 >.
               </p>
               <p class="timeline__body">
-                In July 2016, the doctoral research proposal reviewed earlier work on insider threats
-                and set out what the system should collect. A review of detection methods followed in
-                2017.
+                The doctoral research proposal followed in July 2016, and a review of detection
+                methods in 2017.
               </p>
             </li>
             <li class="timeline__item">
               <span class="timeline__meta">2018</span>
-              <h3 class="timeline__title">Advanced Research &amp; Deep Learning Integration</h3>
+              <h3 class="timeline__title">Deep Learning Joins In</h3>
               <p class="timeline__body">
-                As the platform evolved, the underlying algorithms progressed from traditional
-                baseline analytics to advanced machine learning models. On July 31, 2018, Kaushal
-                presented research on
+                The research moved from simple baselines to neural networks. On July 31, 2018,
+                Kaushal presented
                 <cite
                   >“Predicting Insider Threats by Behavioral Analysis Using Deep Learning”</cite
                 >
-                at the SAM’18 conference, establishing an AI-driven theoretical framework for the
-                Satark ecosystem.
+                at the SAM’18 conference.
               </p>
             </li>
             <li class="timeline__item">
               <span class="timeline__meta">2020–2021</span>
-              <h3 class="timeline__title">PhD Synopsis, Thesis Submission &amp; Defense</h3>
+              <h3 class="timeline__title">The Thesis</h3>
               <p class="timeline__body">
-                <strong>August 10, 2020:</strong> The formal PhD synopsis
-                <cite>“Prediction of Insider Cyber Threats using Behavioral Analysis”</cite> was
-                submitted to GLS University.
+                <strong>August 10, 2020:</strong> The PhD synopsis,
+                <cite>“Prediction of Insider Cyber Threats using Behavioral Analysis,”</cite> went to GLS University.
               </p>
               <p class="timeline__body">
-                <strong>July 26, 2021:</strong> The complete PhD thesis was submitted for formal
-                defense.
+                <strong>July 26, 2021:</strong> The thesis was submitted for defense.
               </p>
               <p class="timeline__body">
-                <strong>August 5, 2021:</strong> Research titled
+                <strong>August 5, 2021:</strong>
                 <cite>“Detection of insider threat based on forensic analysis of windows”</cite>
-                was presented at the ICT4SD 2021 conference, refining endpoint forensic techniques.
+                was presented at ICT4SD 2021.
               </p>
               <p class="timeline__body">
-                <strong>October 10, 2021:</strong> Following evaluation and feedback from the
-                review committee, the finalized thesis was formally resubmitted.
+                <strong>October 10, 2021:</strong> The final thesis was submitted, with the review committee’s feedback addressed.
               </p>
             </li>
             <li class="timeline__item">
               <span class="timeline__meta">2022</span>
-              <h3 class="timeline__title">Conferment of Doctorate</h3>
+              <h3 class="timeline__title">Doctor Bhavsar</h3>
               <p class="timeline__body">
-                In March 2022, the academic journey culminated in the official conferment of the
-                PhD degree, formally establishing Dr. Kaushal Bhavsar. This marked the transition
-                of Project Satark from a 2011 web security concept into a fully defended,
-                academically validated, and commercially tested framework for insider cyber threat
-                prediction.
+                In March 2022, Kaushal Bhavsar was awarded the PhD. A 2011 web security idea had
+                become a commercial product and a defended thesis on predicting insider threats.
               </p>
             </li>
             <li class="timeline__item">
-              <span class="timeline__meta">Open-source rebuild</span>
-              <h3 class="timeline__title">Public framework rebuild</h3>
+              <span class="timeline__meta">Today</span>
+              <h3 class="timeline__title">Open to Everyone</h3>
               <p class="timeline__body">
-                The open-source repository at
-                <a href="https://github.com/kaushalbhavsar/satark" rel="noopener noreferrer"
+                SATARK is now open source at <a href="https://github.com/kaushalbhavsar/satark" rel="noopener noreferrer"
                   >github.com/kaushalbhavsar/satark</a
                 >
-                is an example implementation of the research. It can now scan real log formats, score
-                risky events using the matrix from the thesis, follow USB disks between people, and
-                simulate an office to test itself on. See
-                <a href="../research/">how the research maps to the code</a>. This website
-                (<a href="https://satark.org/">satark.org</a>) is the canonical project home.
+                , an example implementation of the research that anyone can run. It scans common log
+                formats, scores risky events with the matrix from the thesis, and follows USB disks
+                between people. <a href="../research/">See how the research became code</a>.
               </p>
             </li>
           </ol>

@@ -1,8 +1,9 @@
 # Research origins
 
-SATARK originated as security research and is now being rebuilt as an open-source framework.
+SATARK is research you can run. It began as doctoral work on predicting insider threats, and
+this repository is an example implementation of it.
 
-## Themes carried into the open-source rebuild
+## What carried over
 
 - Automated analysis and ranking of known threats
 - Insider threat and behavioral analytics

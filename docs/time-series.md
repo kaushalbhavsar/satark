@@ -1,8 +1,8 @@
 # Time-series analysis
 
-SATARK's `timeseries` module turns canonical events into fixed-interval activity
-series. It is designed for baselines, anomaly detection, charts, and models
-such as the insider LSTM.
+To see what is unusual, you need to see what is normal. The `timeseries` module turns
+events into activity per hour, or any interval you choose, ready for baselines, charts, and
+models such as the insider LSTM.
 
 ## Build a series
 
@@ -49,7 +49,7 @@ when training or evaluating an anomaly detector.
 
 ## LSTM integration
 
-`LstmInsiderDetector` now uses this bucketing layer internally for USB insertion,
+`LstmInsiderDetector` uses this bucketing layer internally for USB insertion,
 file reads, and file writes. It receives continuous hourly actor sequences even
 when there are no matching events in intermediate buckets. The original event
 IDs remain attached to anomaly findings; zero-filled buckets naturally have no
