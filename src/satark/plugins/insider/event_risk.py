@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 import tomllib
 from collections import Counter, defaultdict
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, date
 from enum import StrEnum
@@ -281,13 +281,34 @@ def classify(events: Sequence[Event], policy: RiskPolicy | None = None) -> list[
     ]
 
 
-def assess(scored: Sequence[ScoredEvent], policy: RiskPolicy | None = None) -> list[EventRisk]:
-    """Return each person's riskiest period, for those with at least ``MIN_POINTS``."""
+def active_days(events: Sequence[Event]) -> dict[str, list[date]]:
+    """Return the days on which each person did anything at all, in order.
+
+    Ordinary days matter as much as risky ones: they show that something is unusual.
+    """
+    days: defaultdict[str, set[date]] = defaultdict(set)
+    for event in events:
+        if event.attributes.get("count", 1) not in (0, "0"):
+            days[event.actor or "unknown"].add(event.timestamp.astimezone(UTC).date())
+    return {actor: sorted(found) for actor, found in days.items()}
+
+
+def assess(
+    scored: Sequence[ScoredEvent],
+    active: Mapping[str, Sequence[date]],
+    policy: RiskPolicy | None = None,
+) -> list[EventRisk]:
+    """Return each person's riskiest period, for those with at least ``MIN_POINTS``.
+
+    ``active`` comes from ``active_days`` for the same events.
+    """
     policy = policy or RiskPolicy()
-    history: dict[str, dict[date, dict[RiskKind, list[Event]]]] = {}
+    history: dict[str, dict[date, dict[RiskKind, list[Event]]]] = {
+        actor: {day: {} for day in days} for actor, days in active.items()
+    }
     notes: dict[tuple[str, date, RiskKind], str] = {}
     for item in scored:
-        kinds = history.setdefault(item.actor, {}).setdefault(item.day, {})
+        kinds = history[item.actor][item.day]
         kinds.setdefault(item.kind, []).append(item.event)
         if item.note:
             notes.setdefault((item.actor, item.day, item.kind), item.note)

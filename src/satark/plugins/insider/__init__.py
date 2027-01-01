@@ -34,6 +34,7 @@ from satark.plugins.insider.event_risk import (
     EventRisk,
     RiskKind,
     RiskPolicy,
+    active_days,
     assess,
     classify,
     event_risk,
@@ -357,9 +358,10 @@ class InsiderThreatPlugin(Plugin):
                 spikes = self._find_spikes(hours, signal.threshold, signal.min_activity)
                 if spikes:
                     detections.append(self._detection(actor, signal, hours, spikes))
-        scored = classify(events, self.policy)
-        detections.extend(self._event_risk(risk) for risk in assess(scored, self.policy))
-        for shared in find_shared_disks(scored, self.policy):
+        scored, active = classify(events, self.policy), active_days(events)
+        risks = assess(scored, active, self.policy)
+        detections.extend(self._event_risk(risk) for risk in risks)
+        for shared in find_shared_disks(scored, active, self.policy):
             # Both people need a look, so each gets the whole story.
             detections.append(self._shared_disk(shared, shared.giver, shared.receiver))
             detections.append(self._shared_disk(shared, shared.receiver, shared.giver))
