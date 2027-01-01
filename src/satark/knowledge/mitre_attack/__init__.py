@@ -8,6 +8,13 @@ from satark.knowledge import KnowledgeEntry, StaticKnowledgeProvider
 _SEED: list[KnowledgeEntry] = [
     KnowledgeEntry(
         source=KnowledgeSource.MITRE_ATTACK,
+        identifier="T1052.001",
+        name="Exfiltration over USB",
+        description="Adversaries may copy data to a USB device to take it away.",
+        url="https://attack.mitre.org/techniques/T1052/001/",
+    ),
+    KnowledgeEntry(
+        source=KnowledgeSource.MITRE_ATTACK,
         identifier="T1059",
         name="Command and Scripting Interpreter",
         description="Adversaries may abuse command interpreters to execute commands.",
@@ -33,6 +40,13 @@ _SEED: list[KnowledgeEntry] = [
         name="Valid Accounts",
         description="Adversaries may obtain and abuse credentials of existing accounts.",
         url="https://attack.mitre.org/techniques/T1078/",
+    ),
+    KnowledgeEntry(
+        source=KnowledgeSource.MITRE_ATTACK,
+        identifier="T1110",
+        name="Brute Force",
+        description="Adversaries may guess passwords to gain access to accounts.",
+        url="https://attack.mitre.org/techniques/T1110/",
     ),
     KnowledgeEntry(
         source=KnowledgeSource.MITRE_ATTACK,

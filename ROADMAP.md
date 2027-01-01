@@ -2,6 +2,16 @@
 
 SATARK is an early open-source rebuild. Near-term priorities (subject to change):
 
+## Focus: insider threat
+
+- [x] Evaluate every time bucket against the actor's earlier baseline
+- [x] `satark scan` with format detection and a self-contained HTML report
+- [x] Source adapters for Windows Security, Okta, CloudTrail, and Microsoft 365
+- [ ] Check every adapter against real exports
+- [ ] Link one person's accounts across sources
+- [ ] Peer-group baselines and a combined risk score per person
+- [ ] Reproducible benchmark on a public insider-threat dataset
+
 ## Framework
 
 - [ ] Stabilize the Event / Detection / Finding public API
@@ -11,7 +21,6 @@ SATARK is an early open-source rebuild. Near-term priorities (subject to change)
 
 ## Plugins
 
-- [ ] Deepen the insider plugin beyond spike heuristics
 - [ ] Replace domain stubs (malware, phishing, web, email, cloud, identity) with research-backed detectors
 - [ ] Plugin packaging / discovery conventions
 

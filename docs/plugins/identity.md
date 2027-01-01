@@ -1,8 +1,8 @@
 # Identity
 
 The `identity` plugin is a heuristic scaffold. It produces one high-severity
-finding when an event category is `login` or `authentication`, or its tags
-include `identity`, `bruteforce`, or `mfa-bypass`.
+finding when an event category is `login` or `authentication` and its tags
+include `bruteforce` or `mfa-bypass`.
 
 It does not calculate failed-login rates, establish sign-in baselines, inspect
 geography, or interpret identity-provider risk signals. A full plugin should

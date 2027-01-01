@@ -138,45 +138,56 @@ flowchart TB
         <div class="container">
           <h2 class="section__title" id="demo-title">Working demo</h2>
           <p class="section__lede">
-            Live CLI run of the insider plugin against sample USB/file telemetry—listing plugins,
-            then producing explainable elevated findings.
+            The insider plugin scanning two months of logs from 20 simulated people.
           </p>
+          <figure class="shot">
+            <video
+              class="shot__img"
+              controls
+              muted
+              playsinline
+              preload="none"
+              width="1920"
+              height="1080"
+              poster="../assets/images/demo/video-poster.jpg"
+              aria-describedby="demo-video-caption"
+            >
+              <source src="../assets/video/satark-demo.mp4" type="video/mp4" />
+              <a href="../assets/video/satark-demo.mp4">Download the demo video</a>.
+            </video>
+            <figcaption class="shot__caption" id="demo-video-caption">
+              38 seconds, no sound: generate logs for an imaginary office, scan them, see who ranks
+              first, follow one USB disk between two people, and see how the score was calculated.
+            </figcaption>
+          </figure>
           <div class="shot-grid">
             <figure class="shot">
               <img
                 class="shot__img"
-                src="../assets/images/demo/cli-plugins.png"
-                alt="SATARK CLI listing built-in plugins and starting insider analysis on sample CSV data"
-                width="1075"
-                height="686"
+                src="../assets/images/demo/scan-terminal.png"
+                alt="Terminal output of satark generate and satark scan, with a table of people ranked by risk and the main reason for each"
+                width="1800"
+                height="1248"
                 loading="lazy"
               />
-              <figcaption class="shot__caption">
-                <code>satark list-plugins</code> then
-                <code>satark analyze -p insider</code> on
-                <code>examples/data/sample_insider.csv</code>.
-              </figcaption>
+              <figcaption class="shot__caption"><code>satark generate</code> simulates the logs, and <code>satark scan</code> ranks the people in them.</figcaption>
             </figure>
             <figure class="shot">
               <img
                 class="shot__img"
-                src="../assets/images/demo/cli-findings.png"
-                alt="SATARK CLI findings table showing anomalous USB and file activity for alice with explainable risk scores"
-                width="1075"
-                height="686"
+                src="../assets/images/demo/report-shared-disk.png"
+                alt="Report for user11 showing a USB disk shared with user14: confidential files copied to it, then a program run from it on the other computer"
+                width="1936"
+                height="808"
                 loading="lazy"
               />
-              <figcaption class="shot__caption">
-                Elevated findings: USB spike (risk 1.00) and file spike (risk 0.90) with score
-                factors and rule IDs.
-              </figcaption>
+              <figcaption class="shot__caption">One incident from the report. SATARK follows each USB disk by its serial number.</figcaption>
             </figure>
           </div>
           <p class="section__lede section__lede--follow">
-            Reproduce locally after <code>uv sync --group dev</code>:
-            <code>./scripts/demo_insider.sh</code>
-            or
-            <code>uv run satark analyze -p insider -d examples/data/sample_insider.csv --threshold 0.5</code>.
+            Reproduce it after <code>uv sync</code>:
+            <code>uv run satark generate demo --seed 2</code>, then
+            <code>uv run satark scan demo/logs</code>.
           </p>
         </div>
       </section>
@@ -204,7 +215,7 @@ flowchart TB
             </p>
             <p>
               Example domain plugin today:
-              <a href="../docs/plugins/insider/">insider</a> (behavioral USB / file-spike signals).
+              <a href="../docs/plugins/insider/">insider</a> (activity spikes, risky events, and shared USB disks).
             </p>
           </div>
         </div>

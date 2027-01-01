@@ -104,6 +104,48 @@
                 the year, Vatsal Parekh had collaborated to finalize a comprehensive Satark Case
                 Study, cementing the product’s new direction.
               </p>
+              <figure class="timeline__media">
+                <img
+                  class="timeline__img timeline__img--small"
+                  src="../assets/images/history/logo-2013.png"
+                  alt="Satark logo from 2013: a red eye above the word Satark"
+                  width="555"
+                  height="346"
+                  loading="lazy"
+                />
+                <figcaption class="timeline__media-caption">The Satark logo in 2013.</figcaption>
+              </figure>
+            </li>
+            <li class="timeline__item">
+              <span class="timeline__meta">December 2013</span>
+              <h3 class="timeline__title">The First Prototype</h3>
+              <p class="timeline__body">
+                An introduction written by Vatsal Parekh in December 2013 describes the first
+                prototype. A Windows client recorded the programs, files, USB devices, and system and
+                network changes on each computer. It deliberately left out keystrokes, so that
+                passwords stayed private.
+              </p>
+              <p class="timeline__body">
+                Records were synchronized to the cloud, where they could not be erased locally. When a
+                computer was offline, they were encrypted and kept until it reconnected. The prototype
+                could already sort people by risk and chart their activity.
+              </p>
+              <blockquote class="timeline__quote">
+                But data isn’t the problem. People are.
+              </blockquote>
+              <figure class="timeline__media">
+                <img
+                  class="timeline__img"
+                  src="../assets/images/history/app-usage-2013.png"
+                  alt="Bar chart from the 2013 prototype of minutes spent in each application, led by no activity at 23 minutes"
+                  width="744"
+                  height="280"
+                  loading="lazy"
+                />
+                <figcaption class="timeline__media-caption">
+                  Minutes spent in each application on one computer, from the 2013 prototype (cropped).
+                </figcaption>
+              </figure>
             </li>
             <li class="timeline__item">
               <span class="timeline__meta">26 May 2014</span>
@@ -170,6 +212,14 @@
                 methodology: evaluating behavioral precursors (unmet expectations, disgruntlement)
                 alongside technical precursors (masquerading, system exploitation) to assign users
                 a dynamic “Threat-Rank” on a scale of 1 to 10.
+                <a href="../research/papers/bhavsar-trivedi-2016-manuscript.pdf"
+                  >Read the authors’ manuscript (PDF)</a
+                >.
+              </p>
+              <p class="timeline__body">
+                In July 2016, the doctoral research proposal reviewed earlier work on insider threats
+                and set out what the system should collect. A review of detection methods followed in
+                2017.
               </p>
             </li>
             <li class="timeline__item">
@@ -227,7 +277,10 @@
                 <a href="https://github.com/kaushalbhavsar/satark" rel="noopener noreferrer"
                   >github.com/kaushalbhavsar/satark</a
                 >
-                is rebuilding SATARK as a plugin-first analytics framework. This website
+                is an example implementation of the research. It can now scan real log formats, score
+                risky events using the matrix from the thesis, follow USB disks between people, and
+                simulate an office to test itself on. See
+                <a href="../research/">how the research maps to the code</a>. This website
                 (<a href="https://satark.org/">satark.org</a>) is the canonical project home.
               </p>
             </li>

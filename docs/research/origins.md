@@ -10,11 +10,12 @@ SATARK originated as security research and is now being rebuilt as an open-sourc
 - Multi-domain detection on a shared architecture
 - Malware analysis and web application security techniques
 
-## Confirmed publications
+## Publications and working papers
 
-Publication metadata below is confirmed from BibTeX records maintained at
+Publication metadata below matches the BibTeX records maintained at
 [`website/research/references.bib`](https://github.com/kaushalbhavsar/satark/blob/main/website/research/references.bib).
-The public list is also rendered on [satark.org/research/](https://satark.org/research/).
+The public list on [satark.org/research/](https://satark.org/research/) also shows which
+ideas are in the code, and has the authors' manuscript of the 2016 paper.
 
 ### Insider threat & behavioral analysis
 
@@ -22,6 +23,8 @@ The public list is also rendered on [satark.org/research/](https://satark.org/re
 |------|-------|---------|-------|
 | 2012 | An Architecture for Detection and Incident Response of Insider Cyber Threats | Bhavsar, Chauhan, Panchal, Shah | National Conference on Technology and Management, SPCE Visnagar |
 | 2016 | An insider cyber threat prediction mechanism based on behavioral analysis | Bhavsar, Trivedi | ICT4SD 2015, Springer, pp. 345–353 |
+| 2016 | An Insider Cyber Threat Prediction Mechanism based on Behavioural Analysis | Bhavsar | Research proposal, GLS University |
+| 2017 | A Study of Methods for Detection and Prediction of Insider Threats | Bhavsar | Review manuscript |
 | 2018 | Predicting Insider Threats by Behavioural Analysis using Deep Learning | Bhavsar, Trivedi | Int’l Conf. on Security & Management, CSREA Press, pp. 97–101 |
 | 2021 | Prediction of Insider Cyber Threats Using Behavioral Analysis | Bhavsar | PhD thesis, GLS University |
 | 2022 | Detection of Insider Threat Based on Forensic Analysis of Windows | Bhavsar, Trivedi | ICT Analysis and Applications, Springer, pp. 565–573 |

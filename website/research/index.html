@@ -69,7 +69,7 @@
           <p>
             SATARK’s open-source rebuild is grounded in peer-reviewed and conference research on
             insider threat prediction, behavioral analysis, malware techniques, and web security.
-            Publication details below are taken from confirmed BibTeX records.
+            This page lists the papers, and shows which of their ideas are in the code.
           </p>
         </div>
       </header>
@@ -117,46 +117,50 @@
         <div class="container">
           <h2 class="section__title">Publications</h2>
           <p class="section__lede">
-            Confirmed from BibTeX. Machine-readable source:
+            Machine-readable source:
             <a href="references.bib"><code>references.bib</code></a>.
           </p>
 
           <h3 class="pub-group__title">Insider threat &amp; behavioral analysis</h3>
           <ul class="pub-list">
             <li class="pub">
-              <p class="pub__title">
-                An Architecture for Detection and Incident Response of Insider Cyber Threats
-              </p>
+              <p class="pub__title">An Architecture for Detection and Incident Response of Insider Cyber Threats</p>
               <p class="pub__meta">
                 Kaushal Bhavsar, Rushal Chauhan, Krunal Panchal, J.S. Shah · National Conference on
                 Technology and Management, SPCE Visnagar · 2012
               </p>
             </li>
             <li class="pub">
-              <p class="pub__title">
-                An insider cyber threat prediction mechanism based on behavioral analysis
-              </p>
+              <p class="pub__title">An insider cyber threat prediction mechanism based on behavioral analysis</p>
               <p class="pub__meta">
                 Kaushal Bhavsar, Bhushan H. Trivedi · International Conference on ICT for
                 Sustainable Development (ICT4SD 2015), Springer · 2016 · pp. 345–353
               </p>
+              <p class="pub__summary">
+                Introduces SATARK by name. A host unit, a network unit, and a central detection unit give
+                each person a daily threat rank from 1 to 10. A change in that rank, not a yes-or-no
+                verdict, is the warning sign.
+              </p>
+              <p class="pub__links"><a href="papers/bhavsar-trivedi-2016-manuscript.pdf">Authors’ manuscript (PDF, June 2015)</a>. The published version is in
+                Springer’s Advances in Intelligent Systems and Computing series.</p>
             </li>
             <li class="pub">
-              <p class="pub__title">
-                Predicting Insider Threats by Behavioural Analysis using Deep Learning
-              </p>
+              <p class="pub__title">Predicting Insider Threats by Behavioural Analysis using Deep Learning</p>
               <p class="pub__meta">
                 Kaushal Bhavsar, Bhushan Trivedi · International Conference on Security &amp;
                 Management · CSREA Press · 2018 · pp. 97–101
               </p>
             </li>
             <li class="pub">
-              <p class="pub__title">
-                Prediction of Insider Cyber Threats Using Behavioral Analysis
-              </p>
+              <p class="pub__title">Prediction of Insider Cyber Threats Using Behavioral Analysis</p>
               <p class="pub__meta">
                 Kaushal Bhavsar · PhD thesis · Department of Computer Application and IT, GLS
                 University · 2021
+              </p>
+              <p class="pub__summary">
+                The full system: a Windows agent, a history recovered from the registry, a matrix of risk
+                scores for events, and an LSTM model of hourly activity. This repository is an example
+                implementation of it.
               </p>
             </li>
             <li class="pub">
@@ -164,6 +168,34 @@
               <p class="pub__meta">
                 Kaushal Bhavsar, Bhushan Trivedi · ICT Analysis and Applications, Springer Nature
                 Singapore · 2022 · pp. 565–573
+              </p>
+              <p class="pub__summary">
+                Uses traces that Windows already keeps, such as the registry, so that activity from before monitoring began can be assessed.
+              </p>
+            </li>
+          </ul>
+
+          <h3 class="pub-group__title">Doctoral working papers</h3>
+          <ul class="pub-list">
+            <li class="pub">
+              <p class="pub__title">An Insider Cyber Threat Prediction Mechanism based on Behavioural Analysis: research proposal</p>
+              <p class="pub__meta">
+                Kaushal Bhavsar, guided by Bhushan Trivedi · GLS University · July 2016 · 52 pages
+              </p>
+              <p class="pub__summary">
+                Reviews earlier work from 1991 onward and proposes collecting file, web, email, device,
+                sign-in, and directory records from each computer.
+              </p>
+            </li>
+            <li class="pub">
+              <p class="pub__title">A Study of Methods for Detection and Prediction of Insider Threats</p>
+              <p class="pub__meta">
+                Kaushal Bhavsar · Review manuscript · 2017
+              </p>
+              <p class="pub__summary">
+                Compares published methods by objective, approach, features, and outcome. Only 30% of the
+                papers ranked threats and 15% considered psychological context. SATARK
+                focuses on ranking.
               </p>
             </li>
           </ul>
@@ -222,32 +254,52 @@
             </li>
           </ul>
 
-          <h2 class="section__title">Datasets</h2>
-          <div class="panel">
-            <p>
-              Public sample telemetry for demos lives under
-              <code>examples/data/</code> in the repository. Broader research datasets will be linked
-              here when licensing and provenance are confirmed.
-            </p>
+          <h2 class="section__title">From research to code</h2>
+          <p class="section__lede">What the open-source version implements, and what it does not.</p>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Research ideas and their implementation">
+            <table class="data-table">
+              <thead>
+                <tr><th scope="col">Idea</th><th scope="col">Source</th><th scope="col">In SATARK today</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Rank people instead of labelling them a threat or not</th><td>2016 paper</td><td>Risk from 0 to 1, with the evidence and the calculation</td></tr>
+                <tr><th scope="row">Compare people with their own past</th><td>2016 paper, thesis</td><td>Hourly baselines, usual sign-in hours, and habits</td></tr>
+                <tr><th scope="row">Score each kind of event</th><td>Thesis</td><td><a href="../docs/plugins/insider/#event-risk">Event risk</a>, with the thesis scores as defaults. Scores are added up, not averaged</td></tr>
+                <tr><th scope="row">Follow a USB disk between people</th><td>Thesis</td><td><a href="../docs/plugins/insider/#shared-usb-disks">Shared USB disks</a></td></tr>
+                <tr><th scope="row">Learn activity patterns with an LSTM</th><td>2018 paper, thesis</td><td>Optional and experimental. Not yet compared with the simpler detectors</td></tr>
+                <tr><th scope="row">Collect activity on each computer</th><td>2016 paper, thesis</td><td>A separate client. SATARK reads its <a href="../docs/synthetic-data/#log-format">log format</a></td></tr>
+                <tr><th scope="row">Recover past activity from Windows</th><td>2022 paper, thesis</td><td>Not built yet</td></tr>
+                <tr><th scope="row">Inspect network traffic</th><td>2016 paper</td><td>Not built yet</td></tr>
+              </tbody>
+            </table>
           </div>
 
-          <h2 class="section__title">Experiments</h2>
-          <div class="panel">
-            <ul class="list-plain">
-              <li>
-                Insider behavioral spike analysis via the open-source
-                <a href="../docs/plugins/insider/">insider plugin</a>
-              </li>
-              <li>
-                Legacy LSTM USB anomaly script retained at
-                <code>examples/legacy/lstm_usb_anomaly.py</code>
-              </li>
-              <li>
-                Behavioral / deep-learning insider threat prediction methods described in Bhavsar
-                &amp; Trivedi (2016, 2018) and the 2021 thesis
-              </li>
-            </ul>
+          <h2 class="section__title section__title--follow">Experiments</h2>
+          <p class="section__lede">
+            <code>satark generate</code> simulates an office and plants labelled insiders. These are
+            results from 30 datasets that were not used during development.
+          </p>
+          <div class="table-scroll" tabindex="0" role="region" aria-label="Detection results on simulated data">
+            <table class="data-table">
+              <thead>
+                <tr><th scope="col">Who</th><th scope="col">Rated as elevated risk</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Bulk copying to USB</th><td>30 of 30</td></tr>
+                <tr><th scope="row">After-hours theft</th><td>30 of 30</td></tr>
+                <tr><th scope="row">A few confidential files a day</th><td>30 of 30</td></tr>
+                <tr><th scope="row">Sharing a USB disk</th><td>58 of 60</td></tr>
+                <tr><th scope="row">Harmless busy day (false alarm)</th><td>30 of 30</td></tr>
+                <tr><th scope="row">Night-shift worker (false alarm)</th><td>7 of 30</td></tr>
+                <tr><th scope="row">Ordinary people (false alarm)</th><td>40 of 390</td></tr>
+              </tbody>
+            </table>
           </div>
+          <p class="section__lede section__lede--follow">
+            These are simulated people, so the numbers show strengths and weaknesses, not accuracy in
+            a real office. See <a href="../docs/synthetic-data/">how the data is made</a>. The early
+            LSTM script is kept at <code>examples/legacy/lstm_usb_anomaly.py</code>.
+          </p>
         </div>
       </section>
     </main>

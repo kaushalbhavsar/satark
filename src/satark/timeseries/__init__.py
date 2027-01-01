@@ -66,8 +66,7 @@ def build_time_series(
                 buckets.setdefault(cursor, [])
                 cursor += interval
         result[group] = [
-            _point(timestamp, group, buckets[timestamp], selected)
-            for timestamp in sorted(buckets)
+            _point(timestamp, group, buckets[timestamp], selected) for timestamp in sorted(buckets)
         ]
     return result
 

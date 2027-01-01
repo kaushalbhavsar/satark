@@ -47,6 +47,7 @@ body {
     radial-gradient(1100px 560px at 8% -12%, rgba(237, 28, 36, 0.18), transparent 55%),
     radial-gradient(800px 420px at 92% 0%, rgba(237, 28, 36, 0.06), transparent 50%),
     linear-gradient(180deg, #0c0c0e 0%, #121214 45%, #0c0c0e 100%);
+  background-color: var(--bg);
   background-attachment: fixed;
 }
 
@@ -399,6 +400,8 @@ button:focus-visible,
 }
 
 .panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: var(--space-4);
   background: var(--bg-elevated);
   border: 1px solid var(--border);
@@ -773,6 +776,48 @@ button:focus-visible,
   margin: 0.75rem 0 0;
   color: var(--text-muted);
   font-size: 0.95rem;
+}
+
+video.shot__img {
+  aspect-ratio: 16 / 9;
+}
+
+.pub__summary,
+.pub__links {
+  margin: 0.45rem 0 0;
+  max-width: 46rem;
+  font-size: 0.98rem;
+}
+
+.timeline__img--small {
+  max-width: 16rem;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.data-table {
+  width: 100%;
+  min-width: 32rem;
+  border-collapse: collapse;
+  font-size: 0.98rem;
+}
+
+.data-table th,
+.data-table td {
+  padding: 0.7rem 1rem 0.7rem 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.data-table thead th {
+  color: var(--text-muted);
+}
+
+.data-table tbody th {
+  font-weight: 600;
 }
 
 @media (min-width: 820px) {

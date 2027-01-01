@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from typing import Any
 
-from satark.core.events import Event, EventCategory
+from satark.core.events import Event, EventCategory, parse_timestamp
 from satark.core.models.detection import Detection, DetectionSeverity
 from satark.core.models.evidence import Evidence, EvidenceKind
 from satark.core.models.score import ScoreBreakdown, ScoreFactor
@@ -17,7 +18,8 @@ class HeuristicDomainPlugin(Plugin):
     """Reusable heuristic plugin for domain stubs.
 
     Matches events whose category is in ``watched_categories`` and whose tags
-    intersect ``watched_tags``, emitting a single detection when any match.
+    intersect ``watched_tags`` (ignoring case), emitting a single detection when
+    any match. Both are required: a category alone is ordinary activity.
     """
 
     def __init__(
@@ -38,9 +40,10 @@ class HeuristicDomainPlugin(Plugin):
             domain=domain,
             description=description,
             author="SATARK",
+            experimental=True,
         )
         self.watched_categories = watched_categories
-        self.watched_tags = watched_tags
+        self.watched_tags = {tag.lower() for tag in watched_tags}
         self.rule_id = rule_id
         self.title = title
         self.severity = severity
@@ -60,9 +63,11 @@ class HeuristicDomainPlugin(Plugin):
             tags = record.get("tags") or []
             if isinstance(tags, str):
                 tags = [t.strip() for t in tags.split(",") if t.strip()]
+            timestamp = record.get("timestamp")
             events.append(
                 Event(
                     category=category,
+                    timestamp=parse_timestamp(timestamp) if timestamp else datetime.now(UTC),
                     source=str(record.get("source", f"{self.meta.name}.collector")),
                     actor=record.get("actor"),
                     target=record.get("target"),
@@ -93,7 +98,8 @@ class HeuristicDomainPlugin(Plugin):
         matched = [
             e
             for e in events
-            if e.category in self.watched_categories or self.watched_tags.intersection(e.tags)
+            if e.category in self.watched_categories
+            and self.watched_tags.intersection(tag.lower() for tag in e.tags)
         ]
         if not matched:
             return []

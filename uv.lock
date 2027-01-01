@@ -387,6 +387,28 @@ wheels = [
 ]
 
 [[package]]
+name = "evtx"
+version = "0.19.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0c/65/68b95e7ebf00f04d7c3bffc0d641df513c02762ab19853209678d20d9289/evtx-0.19.0.tar.gz", hash = "sha256:519b62fb4c54294c5c2b2ce0fc300029d4f7bfa8639350ebf5f3cf2879f2fdd7", size = 134247 }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f6/68/6bd18e970b94a1ccb273e1133b80b3b15521469cc8e7e97d49985e3b98b4/evtx-0.19.0-cp310-abi3-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl", hash = "sha256:2727cc61cc5ed01efb38981f9ac0744b04e3e021bc3fcc923d0923bc3817ab15", size = 3276573 },
+    { url = "https://files.pythonhosted.org/packages/02/3b/f6c678247dfb9acaad20ff617c011ae894ba24cd4a6b569e1f52c080982b/evtx-0.19.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:cdf107e899125528e5fb41aa4a9abade62d30a9fcb53eee3a56473cf00bbc6c5", size = 1610596 },
+    { url = "https://files.pythonhosted.org/packages/63/78/e3ed0f06cea4895dd7a465d88c119d3fd73e77adf310fcf4a0f2f722a259/evtx-0.19.0-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:898b24251fd5ee9bdba0a153ac083e21058a0dda8775bf975a7f7b5d7aae5ff1", size = 1550408 },
+    { url = "https://files.pythonhosted.org/packages/1d/c3/ef85c19d1b665bda0dae168b6dbac35afbdb5bf709e1df4367cf5c6a9e71/evtx-0.19.0-cp310-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:cf44298e4adaa1394ece8061faf19e24f5b2c8ea67fad734f7f71fb33717e57d", size = 1783427 },
+    { url = "https://files.pythonhosted.org/packages/9c/25/43929d709195bfce17a80aafeb5497cb014b88c492ff9815681e73e6b7ce/evtx-0.19.0-cp310-abi3-musllinux_1_2_aarch64.whl", hash = "sha256:89a37bec096770e866bf623f2744918f5eb62bae8e0f8441ea8f476d5819d2b8", size = 1545419 },
+    { url = "https://files.pythonhosted.org/packages/92/9d/27df7f905961724f9336be9823d76778894eab1a2adfe1a36a2841ffd86f/evtx-0.19.0-cp310-abi3-musllinux_1_2_x86_64.whl", hash = "sha256:4772282a4543679a8b1400111245c1ad76fc8e857343b698722da4751128db6a", size = 1622922 },
+    { url = "https://files.pythonhosted.org/packages/ed/b0/94ea32ae2145a71fa0f9d12a7ed9018dabcfb9bde2e213b026c16357a60b/evtx-0.19.0-cp310-abi3-win_amd64.whl", hash = "sha256:8465474ef39cafacc14801ec37c060af6fa83d928b1faff196c5c3da0882881c", size = 1479499 },
+    { url = "https://files.pythonhosted.org/packages/4f/18/2ba921b8d0588e9c2f8d480d8e02d4b723bc3ee242c0c5202ff41406dceb/evtx-0.19.0-cp314-cp314t-macosx_10_12_x86_64.macosx_11_0_arm64.macosx_10_12_universal2.whl", hash = "sha256:0563205c8cee17047a8efd6abad41a172647859aae148a19cc5fa08e3f183b84", size = 3263809 },
+    { url = "https://files.pythonhosted.org/packages/d5/e5/6caa26d6b3dce78056f38690e3a470b85d72dda645bbdce966205ecedf1e/evtx-0.19.0-cp314-cp314t-macosx_11_0_arm64.whl", hash = "sha256:e090a1706c3e241039865e4d4292e48a087b1f5d5deec01b153ef2b6a003d6ff", size = 1600510 },
+    { url = "https://files.pythonhosted.org/packages/30/3f/fa7e73195c41ab291fddb9de59b63b33ae486062fe9bf6d206535c7c0c34/evtx-0.19.0-cp314-cp314t-manylinux_2_17_aarch64.manylinux2014_aarch64.whl", hash = "sha256:e579f6a139c8d19e6af764ecca94e436d7c227494391135c9d3fb4be4fcddea6", size = 1545111 },
+    { url = "https://files.pythonhosted.org/packages/4b/76/6486aa7227b95840298fb931ab2307db39012d0e73f2cc734631f93bc320/evtx-0.19.0-cp314-cp314t-manylinux_2_17_x86_64.manylinux2014_x86_64.whl", hash = "sha256:83dbe010790bdf0cad18aebc049fa0ee07471b443d080d133a5edb3182b38f6d", size = 1776138 },
+    { url = "https://files.pythonhosted.org/packages/a5/cd/11632c8dd73947d6c80d94ae8831170f07beaacde9903a5f2cfa87b41585/evtx-0.19.0-cp314-cp314t-musllinux_1_2_aarch64.whl", hash = "sha256:f75995db996a5611ef48056b6c04e8c7baf9f41a37e020049e9f865244de52ee", size = 1540871 },
+    { url = "https://files.pythonhosted.org/packages/3d/16/1d83e8873d56bbb3b251e93683063928f6209e9f52a6f0a0aa7f77cac894/evtx-0.19.0-cp314-cp314t-musllinux_1_2_x86_64.whl", hash = "sha256:904747859e56f91968ed7e97e6146da92dfb082e69b71b3f0a6b568fbf7b2ad1", size = 1617795 },
+    { url = "https://files.pythonhosted.org/packages/49/03/658b9221d33b5018108aae09a846977df48ed47d60bb20f369ab655d25f4/evtx-0.19.0-cp314-cp314t-win_amd64.whl", hash = "sha256:4653a4d35a8c994a33ff938ea5738249dcb7234f881acca007a1135e3badbaf0", size = 1471868 },
+]
+
+[[package]]
 name = "flatbuffers"
 version = "25.12.19"
 source = { registry = "https://pypi.org/simple" }
@@ -1837,6 +1859,7 @@ dependencies = [
 [package.optional-dependencies]
 all = [
     { name = "black" },
+    { name = "evtx" },
     { name = "matplotlib" },
     { name = "mypy" },
     { name = "pytest" },
@@ -1859,6 +1882,9 @@ ml = [
     { name = "scikit-learn" },
     { name = "tensorflow" },
 ]
+windows = [
+    { name = "evtx" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -1878,6 +1904,7 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "black", marker = "extra == 'dev'", specifier = ">=25.1" },
+    { name = "evtx", marker = "extra == 'windows'", specifier = ">=0.8" },
     { name = "jinja2", specifier = ">=3.1" },
     { name = "matplotlib", marker = "extra == 'ml'", specifier = ">=3.10" },
     { name = "mypy", marker = "extra == 'dev'", specifier = ">=1.14" },
@@ -1890,13 +1917,13 @@ requires-dist = [
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=6.0" },
     { name = "rich", specifier = ">=13.9" },
     { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.9" },
-    { name = "satark", extras = ["ml", "dev"], marker = "extra == 'all'" },
+    { name = "satark", extras = ["windows", "ml", "dev"], marker = "extra == 'all'" },
     { name = "scikit-learn", marker = "extra == 'ml'", specifier = ">=1.6" },
     { name = "tensorflow", marker = "extra == 'ml'", specifier = ">=2.18" },
     { name = "typer", specifier = ">=0.15" },
     { name = "types-networkx", marker = "extra == 'dev'", specifier = ">=3.4" },
 ]
-provides-extras = ["ml", "dev", "all"]
+provides-extras = ["windows", "ml", "dev", "all"]
 
 [package.metadata.requires-dev]
 dev = [

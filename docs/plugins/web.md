@@ -1,8 +1,8 @@
 # Web
 
 The `web` plugin is a heuristic scaffold for web-application telemetry. It
-produces one medium-severity finding when an event category is `web_request` or
-when tags contain `xss`, `sqli`, or `web-attack`.
+produces one medium-severity finding when an event category is `web_request` and
+its tags contain `xss`, `sqli`, or `web-attack`.
 
 It does not parse HTTP access logs, decode requests, perform signature matching,
 or distinguish scanners from exploitation. A practical extension should retain

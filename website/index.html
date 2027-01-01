@@ -3,19 +3,20 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>SATARK — Open-source security analytics framework</title>
+    <title>SATARK — Open-source insider threat detection</title>
     <meta
       name="description"
-      content="SATARK is an open-source security analytics framework for building explainable detection pipelines across insider threats, malware, phishing, cloud, identity, email and web security."
+      content="SATARK is an open-source tool that finds unusual and risky activity by insiders in your logs, ranks who to look at first, and shows the evidence behind every score."
     />
     <link rel="canonical" href="https://satark.org/" />
-    <meta property="og:title" content="SATARK — Open-source security analytics framework" />
+    <meta property="og:title" content="SATARK — Open-source insider threat detection" />
     <meta
       property="og:description"
-      content="Scalable Automated Technology for Analysis and Ranking of Known Threats. Official project website."
+      content="Find unusual and risky activity in your logs, see who to look at first, and see why."
     />
     <meta property="og:url" content="https://satark.org/" />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://satark.org/assets/images/demo/video-poster.jpg" />
     <meta property="og:site_name" content="SATARK" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -73,20 +74,87 @@
             Scalable Automated Technology for Analysis and Ranking of Known Threats
           </p>
           <p class="hero__lede">
-            An open-source security analytics framework for building explainable detection
-            pipelines across insider threats, malware, phishing, cloud, identity, email and web
-            security.
+            Find unusual and risky activity by insiders in your logs. SATARK compares people with
+            their own past, ranks who to look at first, and shows the evidence behind every score.
+            It runs on your computer, and nothing leaves it.
           </p>
           <div class="cta-row">
-            <a class="button button--primary" href="docs/">Read the documentation</a>
+            <a class="button button--primary" href="docs/scan/">Scan your logs</a>
+            <a class="button button--secondary" href="#demo-home-title">See the demo</a>
             <a
               class="button button--secondary"
               href="https://github.com/kaushalbhavsar/satark"
               rel="noopener noreferrer"
               >View on GitHub</a
             >
-            <a class="button button--secondary" href="architecture/">Explore the architecture</a>
+            <a class="button button--secondary" href="research/">Read the research</a>
           </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="demo-home-title">
+        <div class="container">
+          <h2 class="section__title" id="demo-home-title">See it work</h2>
+          <p class="section__lede">
+            One command reads a folder of logs and writes an offline report. Everyone shown here is
+            simulated, and a few were planted as insiders.
+          </p>
+          <figure class="shot">
+            <video
+              class="shot__img"
+              controls
+              muted
+              playsinline
+              preload="none"
+              width="1920"
+              height="1080"
+              poster="assets/images/demo/video-poster.jpg"
+              aria-describedby="demo-video-caption"
+            >
+              <source src="assets/video/satark-demo.mp4" type="video/mp4" />
+              <a href="assets/video/satark-demo.mp4">Download the demo video</a>.
+            </video>
+            <figcaption class="shot__caption" id="demo-video-caption">
+              38 seconds, no sound: generate logs for an imaginary office, scan them, see who ranks
+              first, follow one USB disk between two people, and see how the score was calculated.
+            </figcaption>
+          </figure>
+          <div class="shot-grid">
+            <figure class="shot">
+              <img
+                class="shot__img"
+                src="assets/images/demo/report-ranking.png"
+                alt="SATARK report headed 9 of 20 people at elevated risk, with a table of people, main reasons, and risk scores"
+                width="2120"
+                height="1336"
+                loading="lazy"
+              />
+              <figcaption class="shot__caption">The report opens with who to look at first, and why.</figcaption>
+            </figure>
+            <figure class="shot">
+              <img
+                class="shot__img"
+                src="assets/images/demo/report-shared-disk.png"
+                alt="Report for user11 showing a USB disk shared with user14: confidential files copied to it, then a program run from it on the other computer"
+                width="1936"
+                height="808"
+                loading="lazy"
+              />
+              <figcaption class="shot__caption">Each person has the evidence behind their score. Here, one USB disk links two people.</figcaption>
+            </figure>
+          </div>
+          <h3 class="section__title section__title--sm section__title--follow">Try it yourself</h3>
+          <pre class="code-block"><code>git clone https://github.com/kaushalbhavsar/satark.git
+cd satark
+uv sync
+uv run satark generate demo --seed 2
+uv run satark scan demo/logs</code></pre>
+          <p class="section__lede section__lede--follow">
+            It reads Microsoft 365, Windows, Okta, AWS CloudTrail, OCSF, and SATARK host agent logs.
+            See <a href="docs/scan/">supported formats and their limits</a>. SATARK is at an early
+            stage: in simulated tests it finds the planted thefts, but it also raises false alarms.
+            The <a href="docs/synthetic-data/">full results</a> are published.
+          </p>
         </div>
       </section>
 
@@ -127,40 +195,6 @@ flowchart LR
               are supporting modules.
             </figcaption>
           </figure>
-
-          <h2 class="section__title section__title--follow" id="demo-home-title">Working demo</h2>
-          <p class="section__lede">
-            Insider plugin analyzing sample USB/file telemetry into explainable findings.
-            More detail on the <a href="architecture/#demo-title">architecture page</a>.
-          </p>
-          <div class="shot-grid">
-            <figure class="shot">
-              <img
-                class="shot__img"
-                src="assets/images/demo/cli-plugins.png"
-                alt="SATARK CLI listing built-in plugins and starting insider analysis on sample CSV data"
-                width="1075"
-                height="686"
-                loading="lazy"
-              />
-              <figcaption class="shot__caption">
-                Built-in plugins and the insider analyze command.
-              </figcaption>
-            </figure>
-            <figure class="shot">
-              <img
-                class="shot__img"
-                src="assets/images/demo/cli-findings.png"
-                alt="SATARK CLI findings table showing anomalous USB and file activity for alice with explainable risk scores"
-                width="1075"
-                height="686"
-                loading="lazy"
-              />
-              <figcaption class="shot__caption">
-                Elevated USB and file-activity findings with score explanations.
-              </figcaption>
-            </figure>
-          </div>
         </div>
       </section>
 
@@ -168,7 +202,7 @@ flowchart LR
         <div class="container">
           <h2 class="section__title" id="evolution-title">Project evolution</h2>
           <p class="section__lede">
-            SATARK is being rebuilt in public as an open-source framework. See the full
+            From a 2011 idea to doctoral research to open source. See the full
             <a href="history/">history timeline</a> for dates, publications, and PhD milestones.
           </p>
           <div class="evolution">
@@ -197,8 +231,8 @@ flowchart LR
               <div>
                 <h3 class="evolution__title">Open-source framework</h3>
                 <p class="evolution__body">
-                  SATARK is now being rebuilt as an open-source security analytics framework with a
-                  plugin-first architecture and transparent scoring.
+                  The research is now an open-source example implementation: a log scanner, risk
+                  scoring based on the thesis, and simulated data to test it on.
                 </p>
               </div>
             </article>
@@ -211,8 +245,8 @@ flowchart LR
           <div class="panel">
             <h2 class="section__title section__title--sm" id="focus-title">What SATARK focuses on</h2>
             <ul class="list-plain">
-              <li>Normalizing diverse security telemetry into a common event model</li>
-              <li>Building reusable detection plugins across security domains</li>
+              <li>Finding data theft and other risky activity by insiders</li>
+              <li>Judging people against their own habits, not one rule for everyone</li>
               <li>Producing explainable risk scores with evidence and confidence</li>
               <li>Keeping AI optional — detections remain reproducible without an LLM</li>
             </ul>
@@ -226,7 +260,8 @@ flowchart LR
             </p>
             <p>
               Current status: early open-source rebuild (alpha). APIs and packaging may change as
-              the framework matures.
+              the framework matures. Detectors for other areas, such as malware and phishing, are
+              experimental placeholders.
             </p>
           </div>
         </div>

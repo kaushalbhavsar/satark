@@ -35,6 +35,9 @@ class PluginMeta(BaseModel):
     domain: str = Field(description="Security domain, e.g. insider, malware, phishing")
     description: str = ""
     author: str | None = None
+    experimental: bool = Field(
+        default=False, description="True for placeholders that are not real detection coverage"
+    )
 
 
 class PluginContext(BaseModel):

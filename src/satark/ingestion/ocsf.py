@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from satark.core.events import Event, EventCategory
+from satark.core.events import Event, EventCategory, parse_timestamp
 
 
 def parse_ocsf(value: str | dict[str, Any]) -> dict[str, Any]:
@@ -49,6 +50,7 @@ def ocsf_to_event(value: str | dict[str, Any]) -> Event:
             "source_ip": source.get("ip"),
             "destination_ip": destination.get("ip"),
             "message": record.get("message"),
+            "outcome": {1: "success", 2: "failure"}.get(record.get("status_id", 0)),
             "unmapped": record.get("unmapped", {}),
         },
         tags=["ocsf", *_tags(record)],
@@ -67,23 +69,55 @@ def load_ocsf_events(path: Path) -> list[Event]:
     return [ocsf_to_event(record) for record in records]
 
 
+_CLASS_CATEGORIES = {
+    1001: EventCategory.FILE_ACCESS,
+    1007: EventCategory.PROCESS_EXECUTION,
+    3002: EventCategory.AUTHENTICATION,
+    4001: EventCategory.NETWORK_CONNECTION,
+    4002: EventCategory.WEB_REQUEST,
+    4003: EventCategory.DNS_QUERY,
+    4004: EventCategory.NETWORK_CONNECTION,  # DHCP
+    4005: EventCategory.NETWORK_CONNECTION,  # RDP
+    4006: EventCategory.NETWORK_CONNECTION,  # SMB
+    4007: EventCategory.NETWORK_CONNECTION,  # SSH
+    4008: EventCategory.NETWORK_CONNECTION,  # FTP
+    4009: EventCategory.EMAIL_RECEIVED,
+    6001: EventCategory.WEB_REQUEST,
+    6003: EventCategory.CLOUD_API_CALL,
+}
+# File System Activity: create, read, update.
+_FILE_ACTIVITIES = {
+    1: EventCategory.FILE_WRITE,
+    2: EventCategory.FILE_READ,
+    3: EventCategory.FILE_WRITE,
+}
+# Used only when class_uid is not a known class. Specific terms precede general ones.
+_KEYWORD_CATEGORIES = (
+    ("authentication", EventCategory.AUTHENTICATION),
+    ("login", EventCategory.LOGIN),
+    ("logon", EventCategory.LOGIN),
+    ("email", EventCategory.EMAIL_RECEIVED),
+    ("dns", EventCategory.DNS_QUERY),
+    ("http", EventCategory.WEB_REQUEST),
+    ("web", EventCategory.WEB_REQUEST),
+    ("process", EventCategory.PROCESS_EXECUTION),
+    ("file", EventCategory.FILE_ACCESS),
+    ("api", EventCategory.CLOUD_API_CALL),
+    ("network", EventCategory.NETWORK_CONNECTION),
+)
+
+
 def _category(record: dict[str, Any]) -> EventCategory:
-    text = " ".join(
-        str(record.get(key, "")) for key in ("class_name", "activity_name", "message")
-    ).lower()
-    mappings = (
-        ("authentication", EventCategory.AUTHENTICATION),
-        ("login", EventCategory.LOGIN),
-        ("process", EventCategory.PROCESS_EXECUTION),
-        ("file", EventCategory.FILE_ACCESS),
-        ("network", EventCategory.NETWORK_CONNECTION),
-        ("email", EventCategory.EMAIL_RECEIVED),
-        ("web", EventCategory.WEB_REQUEST),
-        ("dns", EventCategory.DNS_QUERY),
-        ("api", EventCategory.CLOUD_API_CALL),
-    )
+    """Use the numeric OCSF class, falling back to whole words in its names."""
+    class_uid = record["class_uid"]
+    if class_uid == 1001 and record["activity_id"] in _FILE_ACTIVITIES:
+        return _FILE_ACTIVITIES[record["activity_id"]]
+    if class_uid in _CLASS_CATEGORIES:
+        return _CLASS_CATEGORIES[class_uid]
+    names = f"{record.get('class_name', '')} {record.get('activity_name', '')}".lower()
+    words = set(re.findall(r"[a-z]+", names))
     return next(
-        (category for keyword, category in mappings if keyword in text),
+        (category for keyword, category in _KEYWORD_CATEGORIES if keyword in words),
         EventCategory.CUSTOM,
     )
 
@@ -92,7 +126,7 @@ def _timestamp(value: Any) -> datetime:
     if isinstance(value, (int, float)):
         return datetime.fromtimestamp(float(value) / 1000, tz=UTC)
     if isinstance(value, str):
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return parse_timestamp(value)
     raise ValueError("OCSF time must be epoch milliseconds or an ISO-8601 timestamp")
 
 

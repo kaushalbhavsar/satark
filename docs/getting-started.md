@@ -56,7 +56,8 @@ You can run the same data through the CLI:
 uv run satark analyze --plugin insider --data examples/data/sample_insider.csv
 ```
 
-Use `--threshold 0.5` to change the engine's elevated-risk cutoff, and
+Use `--threshold 0.5` to change the engine's elevated-risk cutoff (it defaults to
+`SATARK_RISK_THRESHOLD`, or `0.7`), and
 `--explain/--no-explain` to control explanation output. Supported CLI input
 formats are CSV, JSON (a list of records), and JSONL (one object per line).
 
