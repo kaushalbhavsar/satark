@@ -14,8 +14,8 @@ from jinja2 import Environment, StrictUndefined
 from markupsafe import Markup
 
 from satark import __version__
-from satark.plugins.insider import BASE_RISK
-from satark.scan import SIGNALS, Person, ScanResult
+from satark.plugins.insider import BASE_RISK, Signal, SignalHour
+from satark.scan import Person, ScanResult
 from satark.scan.sources import SourceFile
 
 MAX_PEOPLE = 50
@@ -100,20 +100,26 @@ def _charts(person: Person, result: ScanResult) -> list[_Chart]:
     origin = int(first // seconds)
     count = int(last // seconds) - origin + 1
     return [
-        _chart(person, signal, origin, count, seconds)
-        for signal in SIGNALS
-        if any(point.values[c] for point in person.activity for c in SIGNALS[signal])
+        _chart(person, signal, hours, origin, count, seconds)
+        for signal, hours in person.activity
+        if any(hour.value for hour in hours)
     ]
 
 
-def _chart(person: Person, signal: str, origin: int, count: int, seconds: int) -> _Chart:
+def _chart(
+    person: Person,
+    signal: Signal,
+    hours: list[SignalHour],
+    origin: int,
+    count: int,
+    seconds: int,
+) -> _Chart:
     totals = [0.0] * count
-    for point in person.activity:
-        index = _index(point.bucket_start, origin, seconds)
-        totals[index] += sum(point.values[category] for category in SIGNALS[signal])
+    for measured in hours:
+        totals[_index(measured.start, origin, seconds)] += measured.value
     unusual = [0] * count
     for hour in person.unusual_hours:
-        if hour.signal == signal:
+        if hour.signal is signal:
             unusual[_index(hour.start, origin, seconds)] += 1
 
     maximum = _round_up(max(totals))
@@ -128,8 +134,8 @@ def _chart(person: Person, signal: str, origin: int, count: int, seconds: int) -
         height = max(2.0, total / maximum * _HEIGHT)
         note = ""
         if unusual[index]:
-            hours = unusual[index]
-            note = " · unusual" if seconds == _HOUR else f" · {hours} unusual hour(s)"
+            flagged = unusual[index]
+            note = " · unusual" if seconds == _HOUR else f" · {flagged} unusual hour(s)"
         bars.append(
             _Bar(
                 path=_bar_path(center - width / 2, width, height),
@@ -138,7 +144,7 @@ def _chart(person: Person, signal: str, origin: int, count: int, seconds: int) -
                 center=round(center, 2),
                 top=round(_TOP + _HEIGHT - height, 2),
                 unusual=bool(unusual[index]),
-                tooltip=f"{_number(total)} {signal} events|"
+                tooltip=f"{_number(total)} {signal.unit}|"
                 f"{_when(_start(origin + index, seconds))} UTC{note}",
                 label=_number(total) if index == peak else None,
             )
@@ -152,10 +158,10 @@ def _chart(person: Person, signal: str, origin: int, count: int, seconds: int) -
         )
         for index in range(0, count, step)
     ]
-    hours = seconds // _HOUR
-    bar_name = _BAR_NAMES.get(hours, f"{hours} hours")
+    bar_hours = seconds // _HOUR
+    bar_name = _BAR_NAMES.get(bar_hours, f"{bar_hours} hours")
     return _Chart(
-        title=f"{signal[0].upper()}{signal[1:]} activity per {bar_name}",
+        title=f"{signal.unit[0].upper()}{signal.unit[1:]} per {bar_name}",
         bars=bars,
         ticks=ticks,
         maximum=_number(maximum),

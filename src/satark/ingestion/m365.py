@@ -68,7 +68,10 @@ def m365_to_event(record: dict[str, Any]) -> Event:
         actor=str(record["UserId"]).lower() if record.get("UserId") else None,
         target=str(record["ObjectId"]) if record.get("ObjectId") else None,
         action=operation or None,
-        attributes={"source_ip": record.get("ClientIP")},
+        attributes={
+            "source_ip": record.get("ClientIP"),
+            "outcome": "failure" if operation.lower() == "userloginfailed" else "success",
+        },
         tags=["m365"],
         raw=record,
         **fields,

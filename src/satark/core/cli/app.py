@@ -180,7 +180,7 @@ def scan(
                 _safe(person.name),
                 f"{person.risk:.2f}" + (" elevated" if person.elevated else ""),
                 f"{peak.start:%Y-%m-%d %H:%M}",
-                f"{peak.observed:g} {peak.signal} events",
+                f"{peak.observed:g} {peak.signal.unit}",
                 f"{peak.baseline:g}",
             )
         console.print(table)
@@ -191,7 +191,7 @@ def scan(
     console.print(
         f"Analyzed {result.events:,} events for {result.people_seen:,} "
         f"{'person' if result.people_seen == 1 else 'people'} "
-        f"with USB or file activity."
+        f"with USB, file, or sign-in activity."
     )
     if result.people_without_history:
         console.print(

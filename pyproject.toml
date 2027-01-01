@@ -38,6 +38,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+windows = [
+    "evtx>=0.8",
+]
 ml = [
     "scikit-learn>=1.6",
     "matplotlib>=3.10",
@@ -51,7 +54,7 @@ dev = [
     "mypy>=1.14",
     "types-networkx>=3.4",
 ]
-all = ["satark[ml,dev]"]
+all = ["satark[windows,ml,dev]"]
 
 [project.scripts]
 satark = "satark.core.cli.app:app"
@@ -113,5 +116,5 @@ mypy_path = "src"
 packages = ["satark"]
 
 [[tool.mypy.overrides]]
-module = ["tensorflow.*"]
+module = ["tensorflow.*", "evtx.*"]
 ignore_missing_imports = true

@@ -6,7 +6,9 @@ SATARK is an early open-source rebuild. Near-term priorities (subject to change)
 
 - [x] Evaluate every time bucket against the actor's earlier baseline
 - [x] `satark scan` with format detection and a self-contained HTML report
-- [ ] Source adapters for Windows Security, Okta, and CloudTrail, and a Microsoft 365 adapter checked against real exports
+- [x] Source adapters for Windows Security, Okta, CloudTrail, and Microsoft 365
+- [ ] Check every adapter against real exports
+- [ ] Link one person's accounts across sources
 - [ ] Peer-group baselines and a combined risk score per person
 - [ ] Reproducible benchmark on a public insider-threat dataset
 

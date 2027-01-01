@@ -69,7 +69,7 @@ No unusual activity found
 {{ result.events | num }} events from {{ result.first_event | when }} to {{ result.last_event | when }} UTC.
 {% if people %}{{ elevated | num }} at or above the elevated risk threshold of {{ "%.2f" | format(result.threshold) }}.{% endif %}
 </p>
-<p>SATARK compares each person's hourly USB and file activity with their own earlier hours. Unusual activity is a reason to look closer, not proof of wrongdoing.</p>
+<p>SATARK compares each person's hourly USB activity, file activity, and failed sign-ins with their own earlier hours. Unusual activity is a reason to look closer, not proof of wrongdoing.</p>
 
 {% if result.people_without_history %}
 <p class="small muted">{{ result.people_without_history | num }} {{ "person" if result.people_without_history == 1 else "people" }} had only one active hour, so there was nothing to compare it with. Add earlier logs to cover them.</p>
@@ -85,7 +85,7 @@ No unusual activity found
 <tr>
 <td class="wrap"><a href="#person-{{ loop.index }}">{{ person.name }}</a></td>
 <td>{{ peak.start | when }}</td>
-<td>{{ peak.observed | num }} {{ peak.signal }} events</td>
+<td>{{ peak.observed | num }} {{ peak.signal.unit }}</td>
 <td class="n">{{ peak.baseline | num }}</td>
 <td class="n"><span class="risk{{ " elevated" if person.elevated }}">{{ "%.2f" | format(person.risk) }}</span></td>
 </tr>
@@ -128,10 +128,10 @@ No unusual activity found
 {% endfor %}
 <h4>Unusual hours</h4>
 <div class="scroll"><table>
-<thead><tr><th>Hour (UTC)</th><th>Signal</th><th class="n">Events</th><th class="n">Usual</th><th class="n">Times usual</th></tr></thead>
+<thead><tr><th>Hour (UTC)</th><th>Activity</th><th class="n">Count</th><th class="n">Usual</th><th class="n">Times usual</th></tr></thead>
 <tbody>
 {% for hour in person.unusual_hours[:max_hours] %}
-<tr><td>{{ hour.start | when }}</td><td>{{ hour.signal | replace("file", "File") }}</td><td class="n">{{ hour.observed | num }}</td><td class="n">{{ hour.baseline | num }}</td><td class="n">{{ hour.ratio | num }}×</td></tr>
+<tr><td>{{ hour.start | when }}</td><td>{{ hour.signal.unit }}</td><td class="n">{{ hour.observed | num }}</td><td class="n">{{ hour.baseline | num }}</td><td class="n">{{ hour.ratio | num }}×</td></tr>
 {% endfor %}
 </tbody></table></div>
 {% if person.unusual_hours | length > max_hours %}
@@ -155,10 +155,10 @@ No unusual activity found
 
 <h2>What was scanned</h2>
 <div class="scroll"><table>
-<thead><tr><th>File</th><th>Format</th><th class="n">Events</th><th class="n">Records skipped</th><th>Note</th></tr></thead>
+<thead><tr><th>File</th><th>Format</th><th class="n">Records</th><th class="n">Events</th><th class="n">Records skipped</th><th>Note</th></tr></thead>
 <tbody>
 {% for source in result.files %}
-<tr><td class="wrap">{{ source | short_path(result.root) }}</td><td>{{ source.format }}</td><td class="n">{{ source.events | length | num }}</td><td class="n">{{ source.skipped | num }}</td><td class="wrap">{{ source.problem or "" }}</td></tr>
+<tr><td class="wrap">{{ source | short_path(result.root) }}</td><td>{{ source.format }}</td><td class="n">{{ source.records | num }}</td><td class="n">{{ source.events | length | num }}</td><td class="n">{{ source.skipped | num }}</td><td class="wrap">{{ source.problem or "" }}</td></tr>
 {% endfor %}
 </tbody></table></div>
 {% if result.duplicates %}

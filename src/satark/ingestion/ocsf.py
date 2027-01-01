@@ -50,6 +50,7 @@ def ocsf_to_event(value: str | dict[str, Any]) -> Event:
             "source_ip": source.get("ip"),
             "destination_ip": destination.get("ip"),
             "message": record.get("message"),
+            "outcome": {1: "success", 2: "failure"}.get(record.get("status_id", 0)),
             "unmapped": record.get("unmapped", {}),
         },
         tags=["ocsf", *_tags(record)],

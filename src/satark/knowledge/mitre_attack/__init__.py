@@ -36,6 +36,13 @@ _SEED: list[KnowledgeEntry] = [
     ),
     KnowledgeEntry(
         source=KnowledgeSource.MITRE_ATTACK,
+        identifier="T1110",
+        name="Brute Force",
+        description="Adversaries may guess passwords to gain access to accounts.",
+        url="https://attack.mitre.org/techniques/T1110/",
+    ),
+    KnowledgeEntry(
+        source=KnowledgeSource.MITRE_ATTACK,
         identifier="T1566",
         name="Phishing",
         description="Adversaries may send phishing messages to gain access.",

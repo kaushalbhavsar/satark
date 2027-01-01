@@ -8,26 +8,19 @@ from pathlib import Path
 
 from satark.core.config import SatarkSettings, load_settings
 from satark.core.engine import AnalysisEngine
-from satark.core.events import EventCategory
 from satark.core.models.finding import Finding
-from satark.plugins.insider import InsiderThreatPlugin
+from satark.plugins.insider import InsiderThreatPlugin, Signal, SignalHour
 from satark.scan.sources import SourceFile, find_files, load_file
 from satark.scoring.prioritization import prioritize
-from satark.timeseries import TimeSeriesPoint, build_time_series
 
 INTERVAL = timedelta(hours=1)
-SIGNALS: dict[str, tuple[EventCategory, ...]] = {
-    "USB": (EventCategory.USB_INSERTION,),
-    "file": (EventCategory.FILE_READ, EventCategory.FILE_WRITE),
-}
-_RULE_SIGNALS = {"insider.usb_spike": "USB", "insider.file_spike": "file"}
 
 
 @dataclass(frozen=True)
 class UnusualHour:
     """One hour in which a signal was far above the person's earlier activity."""
 
-    signal: str
+    signal: Signal
     start: datetime
     observed: float
     baseline: float
@@ -42,7 +35,7 @@ class Person:
     findings: list[Finding]
     unusual_hours: list[UnusualHour]
     hosts: list[str]
-    activity: list[TimeSeriesPoint]
+    activity: list[tuple[Signal, list[SignalHour]]]
     elevated: bool
 
     @property
@@ -75,7 +68,8 @@ class ScanResult:
 def scan(path: Path, settings: SatarkSettings | None = None) -> ScanResult:
     """Load every log file under ``path`` and rank people by unusual activity."""
     settings = settings or load_settings()
-    engine = AnalysisEngine([InsiderThreatPlugin(interval=INTERVAL)], settings=settings)
+    plugin = InsiderThreatPlugin(interval=INTERVAL)
+    engine = AnalysisEngine([plugin], settings=settings)
     result = ScanResult(root=path, threshold=settings.risk_threshold)
     for file in find_files(path):
         source = load_file(file)
@@ -89,14 +83,12 @@ def scan(path: Path, settings: SatarkSettings | None = None) -> ScanResult:
         return result
     result.first_event, result.last_event = events[0].timestamp, events[-1].timestamp
 
-    series = build_time_series(
-        events,
-        interval=INTERVAL,
-        categories=[category for group in SIGNALS.values() for category in group],
-        fill_gaps=False,
+    activity = plugin.measure(events)
+    signals = {signal.rule_id: signal for signal in plugin.signals}
+    result.people_seen = len(activity)
+    result.people_without_history = sum(
+        all(len(hours) < 2 for hours in by_signal.values()) for by_signal in activity.values()
     )
-    result.people_seen = len(series)
-    result.people_without_history = sum(1 for points in series.values() if len(points) < 2)
 
     by_person: dict[str, list[Finding]] = {}
     for finding in prioritize(engine.analyze(plugin_name="insider", events=events).findings):
@@ -112,9 +104,13 @@ def scan(path: Path, settings: SatarkSettings | None = None) -> ScanResult:
         Person(
             name=name,
             findings=findings,
-            unusual_hours=_unusual_hours(findings),
+            unusual_hours=_unusual_hours(findings, signals),
             hosts=sorted(hosts[name]),
-            activity=series[name],
+            activity=[
+                (s, activity[name][s.rule_id])
+                for s in plugin.signals
+                if s.rule_id in activity[name]
+            ],
             elevated=any(f.score.value >= settings.risk_threshold for f in findings),
         )
         for name, findings in by_person.items()
@@ -123,10 +119,10 @@ def scan(path: Path, settings: SatarkSettings | None = None) -> ScanResult:
     return result
 
 
-def _unusual_hours(findings: list[Finding]) -> list[UnusualHour]:
+def _unusual_hours(findings: list[Finding], signals: dict[str, Signal]) -> list[UnusualHour]:
     hours = [
         UnusualHour(
-            signal=_RULE_SIGNALS[str(finding.detection.rule_id)],
+            signal=signals[str(finding.detection.rule_id)],
             start=datetime.fromisoformat(item.details["bucket_start"]),
             observed=item.details["observed"],
             baseline=item.details["baseline"],

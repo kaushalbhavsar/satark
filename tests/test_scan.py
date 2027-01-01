@@ -135,7 +135,7 @@ def test_people_are_ranked_with_evidence(tmp_path: Path) -> None:
     assert [person.name for person in result.people] == ["high", "low"]
     assert result.people_seen == 3
     peak = result.people[0].unusual_hours[0]
-    assert (peak.signal, peak.observed, peak.baseline) == ("USB", 12, 1)
+    assert (peak.signal.unit, peak.observed, peak.baseline) == ("USB events", 12, 1)
     assert result.people[0].hosts == ["ws1"]
 
 

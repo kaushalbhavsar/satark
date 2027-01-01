@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import csv
+import gzip
 import io
 import json
-from collections.abc import Callable, Iterator
+import zlib
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from math import isfinite
 from pathlib import Path
@@ -14,10 +16,13 @@ from typing import Any
 from satark.core.events import Event
 from satark.core.plugin import PluginContext
 from satark.ingestion import ParseError, ocsf_to_event, parse_syslog
+from satark.ingestion.cloudtrail import cloudtrail_to_event, is_cloudtrail_record
 from satark.ingestion.m365 import is_m365_record, m365_to_event
+from satark.ingestion.okta import is_okta_record, okta_to_event
+from satark.ingestion.windows import is_windows_record, windows_to_events
 from satark.plugins.insider import InsiderThreatPlugin
 
-LOG_SUFFIXES = {".csv", ".json", ".jsonl", ".ndjson", ".log", ".txt"}
+LOG_SUFFIXES = {".csv", ".json", ".jsonl", ".ndjson", ".log", ".txt", ".evtx"}
 _COUNT_FIELDS = {"usb_events", "file_reads", "file_writes"}
 
 
@@ -45,7 +50,7 @@ def find_files(path: Path) -> list[Path]:
     return sorted(
         item
         for item in path.rglob("*")
-        if item.suffix.lower() in LOG_SUFFIXES
+        if Path(item.name.lower().removesuffix(".gz")).suffix in LOG_SUFFIXES
         and not any(part.startswith(".") for part in item.relative_to(path).parts)
         and item.is_file()
     )
@@ -55,9 +60,14 @@ def load_file(path: Path) -> SourceFile:
     """Load one file. Bad records are counted and skipped, never fatal to the scan."""
     source = SourceFile(path)
     try:
-        text = _read_text(path)
-    except (OSError, UnicodeError) as exc:
-        source.problem = f"cannot read as text: {exc}"
+        data = path.read_bytes()
+        if data.startswith(b"\x1f\x8b"):
+            data = gzip.decompress(data)
+        if data.startswith(b"ElfFile\x00"):
+            return _convert(source, _evtx_records(data, source))
+        text = _decode(data)
+    except (OSError, EOFError, zlib.error, UnicodeError) as exc:
+        source.problem = f"cannot read: {exc}"
         return source
 
     stripped = text.lstrip()
@@ -74,7 +84,11 @@ def load_file(path: Path) -> SourceFile:
         return source
     else:
         records = _csv_records(text, source)
+    return _convert(source, records)
 
+
+def _convert(source: SourceFile, records: Iterable[Any]) -> SourceFile:
+    """Turn raw records into events, counting any that cannot be used."""
     formats: set[str] = set()
     for record in records:
         source.records += 1
@@ -96,8 +110,32 @@ def load_file(path: Path) -> SourceFile:
     return source
 
 
-def _read_text(path: Path) -> str:
-    data = path.read_bytes()
+def _evtx_records(data: bytes, source: SourceFile) -> Iterator[Any]:
+    """Yield records from a binary Windows event log."""
+    source.format = "Windows event log"
+    try:
+        from evtx import PyEvtxParser
+    except ImportError:
+        source.problem = "reading .evtx files needs: pip install 'satark[windows]'"
+        return
+    try:
+        records = iter(PyEvtxParser(io.BytesIO(data)).records_json())
+    except (OSError, RuntimeError, ValueError) as exc:
+        source.problem = f"cannot read event log: {exc}"
+        return
+    while True:
+        try:
+            record = next(records)
+        except StopIteration:
+            return
+        except (OSError, RuntimeError, ValueError) as exc:  # one damaged record
+            source.records += 1
+            source.skip(f"damaged event log record: {exc}")
+            continue
+        yield json.loads(record["data"])
+
+
+def _decode(data: bytes) -> str:
     encoding = "utf-16" if data[:2] in (b"\xff\xfe", b"\xfe\xff") else "utf-8-sig"
     return data.decode(encoding)
 
@@ -129,6 +167,12 @@ def _json_records(text: str, source: SourceFile) -> Iterator[Any]:
                 continue
             yield record
         return
+    if isinstance(payload, dict):
+        # CloudTrail log files, and the output of `aws cloudtrail lookup-events`.
+        payload = next(
+            (payload[key] for key in ("Records", "Events") if isinstance(payload.get(key), list)),
+            payload,
+        )
     yield from payload if isinstance(payload, list) else [payload]
 
 
@@ -147,6 +191,12 @@ def _converter(record: Any) -> tuple[str, Callable[[dict[str, Any]], list[Event]
         return "OCSF", lambda item: [ocsf_to_event(item)]
     if is_m365_record(record):
         return "Microsoft 365 audit", lambda item: [m365_to_event(item)]
+    if is_cloudtrail_record(record):
+        return "AWS CloudTrail", lambda item: [cloudtrail_to_event(item)]
+    if is_okta_record(record):
+        return "Okta System Log", lambda item: [okta_to_event(item)]
+    if is_windows_record(record):
+        return "Windows event log", windows_to_events
     if "timestamp" in record and ("category" in record or _COUNT_FIELDS & record.keys()):
         return "SATARK records", _from_insider_record
     return "unknown", None

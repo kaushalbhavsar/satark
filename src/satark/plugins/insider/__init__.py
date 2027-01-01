@@ -19,6 +19,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
+from uuid import UUID
 
 from satark.core.events import Event, EventCategory, parse_timestamp
 from satark.core.models.detection import Detection, DetectionSeverity
@@ -29,12 +30,49 @@ from satark.core.plugin import Plugin, PluginContext, PluginMeta
 from satark.knowledge.mitre_attack import default_attack_provider
 from satark.scoring.confidence import evidence_confidence
 from satark.scoring.risk import aggregate_score
-from satark.timeseries import TimeSeriesPoint, build_time_series
+from satark.timeseries import build_time_series
 
 # Every insider score starts here before its factors are added.
 BASE_RISK = 0.1
 _FILE_CATEGORIES = (EventCategory.FILE_READ, EventCategory.FILE_WRITE)
 _USB_CATEGORIES = (EventCategory.USB_INSERTION,)
+_SIGN_IN_CATEGORIES = (EventCategory.AUTHENTICATION, EventCategory.LOGIN)
+
+
+@dataclass(frozen=True)
+class Signal:
+    """One kind of activity that is compared with an actor's own history.
+
+    ``categories`` decide which hours count as history. ``failures_only`` then
+    limits what is measured in them: an hour of successful sign-ins is an hour
+    with zero failures.
+    """
+
+    rule_id: str
+    name: str
+    unit: str
+    categories: tuple[EventCategory, ...]
+    threshold: float
+    min_activity: float
+    severity: DetectionSeverity
+    technique_id: str
+    evidence_kind: EvidenceKind
+    weight: float
+    tags: tuple[str, ...]
+    failures_only: bool = False
+
+    def measures(self, event: Event) -> bool:
+        """Whether an event in one of the categories adds to the measured activity."""
+        return not self.failures_only or event.attributes.get("outcome") == "failure"
+
+
+@dataclass(frozen=True)
+class SignalHour:
+    """Measured activity of one signal for one actor in one time bucket."""
+
+    start: datetime
+    value: float
+    event_ids: tuple[UUID, ...]
 
 
 @dataclass(frozen=True)
@@ -56,13 +94,54 @@ class InsiderThreatPlugin(Plugin):
         usb_spike_threshold: float = 3.0,
         file_spike_threshold: float = 3.0,
         min_file_activity: float = 10.0,
+        sign_in_spike_threshold: float = 3.0,
+        min_failed_sign_ins: float = 10.0,
         interval: timedelta = timedelta(hours=1),
     ) -> None:
-        if usb_spike_threshold <= 0 or file_spike_threshold <= 0:
+        if min(usb_spike_threshold, file_spike_threshold, sign_in_spike_threshold) <= 0:
             raise ValueError("spike thresholds must be positive")
-        self.usb_spike_threshold = usb_spike_threshold
-        self.file_spike_threshold = file_spike_threshold
-        self.min_file_activity = min_file_activity
+        self.signals = (
+            Signal(
+                rule_id="insider.usb_spike",
+                name="USB activity",
+                unit="USB events",
+                categories=_USB_CATEGORIES,
+                threshold=usb_spike_threshold,
+                min_activity=0.0,
+                severity=DetectionSeverity.HIGH,
+                technique_id="T1091",
+                evidence_kind=EvidenceKind.BEHAVIORAL,
+                weight=0.9,
+                tags=("usb", "exfiltration"),
+            ),
+            Signal(
+                rule_id="insider.file_spike",
+                name="file activity",
+                unit="file events",
+                categories=_FILE_CATEGORIES,
+                threshold=file_spike_threshold,
+                min_activity=min_file_activity,
+                severity=DetectionSeverity.MEDIUM,
+                technique_id="T1020",
+                evidence_kind=EvidenceKind.STATISTIC,
+                weight=0.8,
+                tags=("file", "exfiltration"),
+            ),
+            Signal(
+                rule_id="insider.failed_sign_in_spike",
+                name="failed sign-ins",
+                unit="failed sign-ins",
+                categories=_SIGN_IN_CATEGORIES,
+                threshold=sign_in_spike_threshold,
+                min_activity=min_failed_sign_ins,
+                severity=DetectionSeverity.MEDIUM,
+                technique_id="T1110",
+                evidence_kind=EvidenceKind.STATISTIC,
+                weight=0.8,
+                tags=("sign-in", "credential-access"),
+                failures_only=True,
+            ),
+        )
         self.interval = interval
         self._attack = default_attack_provider()
 
@@ -185,97 +264,77 @@ class InsiderThreatPlugin(Plugin):
                 )
         return events
 
-    def detect(self, events: Sequence[Event], context: PluginContext) -> list[Detection]:
-        # Gaps are not filled: daily exports would otherwise gain 23 empty hours a day,
-        # which would drag every baseline to zero.
-        series = build_time_series(
-            events,
-            interval=self.interval,
-            categories=(*_USB_CATEGORIES, *_FILE_CATEGORIES),
-            fill_gaps=False,
-        )
-        detections: list[Detection] = []
-        for actor, points in series.items():
-            usb_spikes = self._find_spikes(points, _USB_CATEGORIES, self.usb_spike_threshold)
-            if usb_spikes:
-                detections.append(
-                    self._detection(
-                        actor,
-                        points,
-                        usb_spikes,
-                        events,
-                        categories=_USB_CATEGORIES,
-                        threshold=self.usb_spike_threshold,
-                        rule_id="insider.usb_spike",
-                        label="USB",
-                        severity=DetectionSeverity.HIGH,
-                        technique_id="T1091",
-                        evidence_kind=EvidenceKind.BEHAVIORAL,
-                        weight=0.9,
-                    )
-                )
-            file_spikes = self._find_spikes(
-                points, _FILE_CATEGORIES, self.file_spike_threshold, self.min_file_activity
+    def measure(self, events: Sequence[Event]) -> dict[str, dict[str, list[SignalHour]]]:
+        """Return each actor's hourly activity, keyed by actor and then by rule ID.
+
+        USB and file activity share the same hours as history, because an hour of
+        file work without a USB device is informative. Sign-ins are kept apart so
+        that signing in does not count as an hour of reading zero files.
+        """
+        result: dict[str, dict[str, list[SignalHour]]] = {}
+        endpoint = (*_USB_CATEGORIES, *_FILE_CATEGORIES)
+        for history in (endpoint, _SIGN_IN_CATEGORIES):
+            signals = [s for s in self.signals if s.categories[0] in history]
+            relevant = {event.id: event for event in events if event.category in history}
+            # Gaps are not filled: daily exports would otherwise gain 23 empty hours a
+            # day, which would drag every baseline to zero.
+            series = build_time_series(
+                list(relevant.values()),
+                interval=self.interval,
+                categories=history,
+                fill_gaps=False,
             )
-            if file_spikes:
-                detections.append(
-                    self._detection(
-                        actor,
-                        points,
-                        file_spikes,
-                        events,
-                        categories=_FILE_CATEGORIES,
-                        threshold=self.file_spike_threshold,
-                        rule_id="insider.file_spike",
-                        label="file",
-                        severity=DetectionSeverity.MEDIUM,
-                        technique_id="T1020",
-                        evidence_kind=EvidenceKind.STATISTIC,
-                        weight=0.8,
-                    )
-                )
+            for actor, points in series.items():
+                for signal in signals:
+                    hours = []
+                    for point in points:
+                        measured = [
+                            event
+                            for event_id in point.event_ids
+                            if (event := relevant[event_id]).category in signal.categories
+                            and signal.measures(event)
+                        ]
+                        value = sum(float(e.attributes.get("count", 1)) for e in measured)
+                        ids = tuple(event.id for event in measured)
+                        hours.append(SignalHour(point.bucket_start, value, ids))
+                    result.setdefault(actor, {})[signal.rule_id] = hours
+        return result
+
+    def detect(self, events: Sequence[Event], context: PluginContext) -> list[Detection]:
+        detections: list[Detection] = []
+        for actor, activity in self.measure(events).items():
+            for signal in self.signals:
+                hours = activity.get(signal.rule_id, [])
+                spikes = self._find_spikes(hours, signal.threshold, signal.min_activity)
+                if spikes:
+                    detections.append(self._detection(actor, signal, hours, spikes))
         return detections
 
     def _detection(
         self,
         actor: str,
-        points: Sequence[TimeSeriesPoint],
+        signal: Signal,
+        hours: Sequence[SignalHour],
         spikes: Sequence[_Spike],
-        events: Sequence[Event],
-        *,
-        categories: Sequence[EventCategory],
-        threshold: float,
-        rule_id: str,
-        label: str,
-        severity: DetectionSeverity,
-        technique_id: str,
-        evidence_kind: EvidenceKind,
-        weight: float,
     ) -> Detection:
         """Build one detection covering every spike of a signal for an actor."""
         spike_starts = {spike.bucket_start for spike in spikes}
-        candidates = {
-            event_id
-            for point in points
-            if point.bucket_start in spike_starts
-            for event_id in point.event_ids
-        }
-        technique = self._attack.get(technique_id)
+        technique = self._attack.get(signal.technique_id)
         return Detection(
             plugin=self.meta.name,
-            rule_id=rule_id,
-            title=f"Anomalous {label} activity for {actor}",
+            rule_id=signal.rule_id,
+            title=f"Anomalous {signal.name} for {actor}",
             description=(
-                f"{label[0].upper()}{label[1:]} activity for actor '{actor}' reached at least "
-                f"{threshold:g}× the actor's baseline in {len(spikes)} time bucket(s)."
+                f"{signal.name[0].upper()}{signal.name[1:]} for actor '{actor}' reached at least "
+                f"{signal.threshold:g}× the actor's baseline in {len(spikes)} time bucket(s)."
             ),
-            severity=severity,
-            event_ids=[e.id for e in events if e.id in candidates and e.category in categories],
+            severity=signal.severity,
+            event_ids=[i for hour in hours if hour.start in spike_starts for i in hour.event_ids],
             evidence=[
                 Evidence(
-                    kind=evidence_kind,
+                    kind=signal.evidence_kind,
                     summary=(
-                        f"{spike.bucket_start.isoformat()}: {label} activity {spike.observed:g} "
+                        f"{spike.bucket_start.isoformat()}: {spike.observed:g} {signal.unit} "
                         f"vs baseline {spike.baseline:g} ({spike.ratio:.1f}×)"
                     ),
                     details={
@@ -284,14 +343,14 @@ class InsiderThreatPlugin(Plugin):
                         "observed": spike.observed,
                         "baseline": spike.baseline,
                         "ratio": spike.ratio,
-                        "threshold": threshold,
+                        "threshold": signal.threshold,
                     },
-                    weight=weight,
+                    weight=signal.weight,
                 )
                 for spike in spikes
             ],
             knowledge=[technique.as_reference()] if technique else [],
-            tags=["insider", label.lower(), "exfiltration"],
+            tags=["insider", *signal.tags],
         )
 
     def score(
@@ -348,8 +407,7 @@ class InsiderThreatPlugin(Plugin):
 
     @staticmethod
     def _find_spikes(
-        points: Sequence[TimeSeriesPoint],
-        categories: Sequence[EventCategory],
+        hours: Sequence[SignalHour],
         threshold: float,
         min_activity: float = 0.0,
     ) -> list[_Spike]:
@@ -359,7 +417,7 @@ class InsiderThreatPlugin(Plugin):
         behavior eventually becomes the new baseline. The first bucket has no
         history and is never flagged. Ratios use a baseline of at least one.
         """
-        values = [sum(point.values[category] for category in categories) for point in points]
+        values = [hour.value for hour in hours]
         spikes: list[_Spike] = []
         earlier = values[:1]  # kept sorted so that long histories stay fast
         for index in range(1, len(values)):
@@ -369,5 +427,5 @@ class InsiderThreatPlugin(Plugin):
             insort(earlier, observed)
             ratio = observed / max(baseline, 1.0)
             if ratio >= threshold and observed >= min_activity:
-                spikes.append(_Spike(points[index].bucket_start, observed, baseline, ratio))
+                spikes.append(_Spike(hours[index].start, observed, baseline, ratio))
         return spikes

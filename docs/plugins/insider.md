@@ -40,10 +40,15 @@ as zero.
 An actor's first bucket has no history and is never flagged. Supply earlier
 telemetry so that the period you care about has a baseline.
 
-Each actor gets at most one USB and one file detection, with one evidence item
+Each actor gets at most one detection per signal, with one evidence item
 per suspicious bucket showing the observed value, baseline, and ratio. USB
 detections are high severity and map to ATT&CK T1091 where available; file
 detections are medium severity and map to T1020.
+
+Failed sign-ins are a third signal: events in the `authentication` or `login`
+category whose `outcome` attribute is `failure`. They need at least
+`min_failed_sign_ins` (default `10`) in a bucket, are compared only with other
+hours that had sign-ins, are medium severity, and map to T1110.
 
 The score starts from `0.1`, adds a baseline-deviation factor (`0.25` at the
 threshold, up to `0.5` at twice the threshold), and adds a severity factor. It

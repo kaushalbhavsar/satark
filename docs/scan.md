@@ -1,7 +1,7 @@
 # Scanning logs
 
-`satark scan` reads local log files, finds people whose USB or file activity is
-far above their own earlier activity, and writes one HTML report. Nothing leaves
+`satark scan` reads local log files, finds people whose USB activity, file
+activity, or failed sign-ins are far above their own earlier level, and writes one HTML report. Nothing leaves
 your machine, and the report works offline.
 
 ```bash
@@ -9,24 +9,39 @@ uv run satark scan path/to/logs --output report.html
 ```
 
 Give it a file or a folder. Folders are searched for `.csv`, `.json`, `.jsonl`,
-`.ndjson`, `.log`, and `.txt` files; hidden files are ignored. The format is
+`.ndjson`, `.log`, `.txt`, and `.evtx` files, optionally compressed as `.gz`;
+hidden files are ignored. The format is
 detected from the content, so file names do not matter.
 
 ## Supported formats
 
 | Format | Layout | What is analyzed |
 | --- | --- | --- |
-| SATARK records | CSV, JSON, or JSON Lines with the [insider columns](data-onboarding.md#insider-wide-records) | USB and file activity |
-| OCSF | JSON or JSON Lines | File System Activity: reads, creates, and updates |
-| Microsoft 365 audit | Management API JSON, or a CSV export with an `AuditData` column | SharePoint and OneDrive file operations |
+| SATARK records | CSV, JSON, or JSON Lines with the [insider columns](data-onboarding.md#insider-wide-records) | USB and file activity, and sign-ins with an `outcome` of `failure` |
+| OCSF | JSON or JSON Lines | File System Activity and failed Authentication events |
+| Microsoft 365 audit | Management API JSON, or a CSV export with an `AuditData` column | SharePoint and OneDrive file operations, and failed sign-ins |
+| Windows Security log | `.evtx`, or JSON from `evtx_dump` or Winlogbeat | Failed sign-ins (4625, 4771), file access (4663), and USB storage (6416) |
+| Okta System Log | JSON from the System Log API | Failed sign-ins |
+| AWS CloudTrail | Log files, or `aws cloudtrail lookup-events` output | S3 object reads and writes, and failed console sign-ins |
+
+Reading `.evtx` files needs an extra package: `uv sync --extra windows`.
+
+Some of this activity is only logged when it is switched on: Windows file access
+(4663) and USB events (6416) need audit policies, and S3 object events need
+CloudTrail data events. Windows records USB events under the computer account.
 
 CEF, LEEF, and Syslog files are recognized but not analyzed yet. The scan lists
-them as skipped. The Microsoft 365 adapter follows the documented schema and has
-not yet been checked against a wide range of real exports.
+them as skipped. The Microsoft 365, Okta, and CloudTrail adapters have only been tested
+with synthetic records. For Windows, only the 4625 layout has been checked against
+a real log.
 
 Records that cannot be read are counted and skipped, and the report shows the
-first reason for each file. Microsoft 365 records that appear in several exports
-are counted once. Duplicates in other formats are not detected.
+first reason for each file. Microsoft 365, Windows, Okta, and CloudTrail records
+that appear in several exports are counted once. Duplicates in other formats are
+not detected.
+
+Accounts are not linked across sources: `alice` in Windows and
+`alice@example.com` in Okta are reported as two people.
 
 ## Reading the report
 
