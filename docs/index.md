@@ -23,6 +23,7 @@ to look at first. Then [scan your own logs](scan.md).
 | Find unusual activity in your logs | [Scanning logs](scan.md) |
 | Understand a score, or set your own | [Insider threats](plugins/insider.md) |
 | See what it catches, misses, and gets wrong | [Synthetic data](synthetic-data.md#what-the-detector-finds-today) |
+| See how it does on a public benchmark | [CERT benchmark](benchmark.md) |
 | Prepare your own data | [Data onboarding](data-onboarding.md) |
 | Build on SATARK | [Architecture](architecture.md) and [Plugin contract](concepts/plugins.md) |
 
@@ -44,7 +45,7 @@ detector. The other built-in plugins are small examples to build on, not finishe
 | --- | --- | --- |
 | Event ingestion and storage | Canonical Pydantic events; memory and JSONL stores | Usable for research/prototypes |
 | Log scanning | Seven log formats, ranked people, offline HTML report | Implemented |
-| Insider analytics | Activity spikes, event risk, and shared USB disks | Implemented; tested on simulated data |
+| Insider analytics | Activity spikes, event risk, and shared USB disks | Implemented; tested on [simulated data](synthetic-data.md) and the [CERT benchmark](benchmark.md) |
 | LSTM anomaly detection | Optional sequence model with baseline calibration | Experimental |
 | Malware, phishing, web, email, cloud, identity | Category/tag heuristics | Extension scaffolding |
 | Scoring and explanations | Factors, evidence, confidence, knowledge references | Implemented |

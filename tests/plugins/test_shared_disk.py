@@ -7,7 +7,7 @@ import pytest
 from satark.core.events import Event, EventCategory
 from satark.core.plugin import PluginContext
 from satark.plugins.insider import SHARED_DISK_RULE, InsiderThreatPlugin
-from satark.plugins.insider.event_risk import RiskKind, classify
+from satark.plugins.insider.event_risk import RiskKind, active_days, classify
 from satark.plugins.insider.shared_disk import SharedDisk, find_shared_disks
 
 SECRET = "E:\\Confidential\\plan.docx"
@@ -44,7 +44,7 @@ def _session(actor: str, day: float, category: EventCategory, target: str) -> li
 
 
 def _find(events: list[Event]) -> list[SharedDisk]:
-    return find_shared_disks(classify(events))
+    return find_shared_disks(classify(events), active_days(events))
 
 
 def _handover(gap: float = 0.1) -> list[Event]:

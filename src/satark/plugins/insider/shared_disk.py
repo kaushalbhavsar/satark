@@ -7,7 +7,7 @@ Together they can be a handover of data, or a way for malware to spread.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -43,20 +43,22 @@ class SharedDisk:
 
 
 def find_shared_disks(
-    scored: Sequence[ScoredEvent], policy: RiskPolicy | None = None
+    scored: Sequence[ScoredEvent],
+    active: Mapping[str, Sequence[date]],
+    policy: RiskPolicy | None = None,
 ) -> list[SharedDisk]:
     """Return risky handovers. ``scored`` must be in time order.
+
+    ``active`` comes from ``active_days`` for the same events.
 
     Borrowing a disk is common, so it is only reported when confidential files or a
     program came with it.
     """
     policy = policy or RiskPolicy()
     by_disk: defaultdict[str, list[ScoredEvent]] = defaultdict(list)
-    active_days: defaultdict[str, set[date]] = defaultdict(set)
     # Days on which a person did a kind of thing, or used a given disk.
     habit_days: defaultdict[tuple[str, str], set[date]] = defaultdict(set)
     for item in scored:
-        active_days[item.actor].add(item.day)
         habit_days[item.actor, item.kind].add(item.day)
         if item.disk:
             by_disk[item.disk].append(item)
@@ -64,9 +66,9 @@ def find_shared_disks(
 
     def rarity(actor: str, habit: str, today: date) -> float:
         """Close to 1 for something the person never did before, and 0 for a habit."""
-        active = sum(day < today for day in active_days[actor])
+        total = sum(day < today for day in active[actor])
         seen = sum(day < today for day in habit_days[actor, habit])
-        return 1 - (seen + 1) / (active + 2)
+        return 1 - (seen + 1) / (total + 2)
 
     window = timedelta(days=WINDOW_DAYS)
     result: dict[tuple[str, frozenset[str]], SharedDisk] = {}
@@ -81,7 +83,7 @@ def find_shared_disks(
                 for use in uses[:index]
                 if use.actor != receiver and start - use.event.timestamp <= window
             ]
-            history = sum(day < first.day for day in active_days[receiver])
+            history = sum(day < first.day for day in active[receiver])
             if not before or history < MIN_HISTORY_DAYS:
                 continue
             # With several earlier users, the one who put confidential files on it matters.

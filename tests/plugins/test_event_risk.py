@@ -9,12 +9,19 @@ import pytest
 from satark.core.events import Event, EventCategory
 from satark.core.plugin import PluginContext
 from satark.plugins.insider import EVENT_RISK_RULE, InsiderThreatPlugin
-from satark.plugins.insider.event_risk import EventRisk, RiskKind, RiskPolicy, classify, load_policy
+from satark.plugins.insider.event_risk import (
+    EventRisk,
+    RiskKind,
+    RiskPolicy,
+    active_days,
+    classify,
+    load_policy,
+)
 from satark.plugins.insider.event_risk import assess as assess_scored
 
 
 def assess(events: list[Event], policy: RiskPolicy | None = None) -> list[EventRisk]:
-    return assess_scored(classify(events, policy), policy)
+    return assess_scored(classify(events, policy), active_days(events), policy)
 
 
 SECRET = "D:\\Confidential\\plan.docx"
@@ -54,6 +61,19 @@ def test_slow_theft_adds_up() -> None:
     assert _kinds(_work(30) + theft) == {RiskKind.CONFIDENTIAL_TO_USB: 10}
     # Input order does not matter.
     assert _kinds(theft + _work(30)) == {RiskKind.CONFIDENTIAL_TO_USB: 10}
+
+
+def test_ordinary_days_count_as_history() -> None:
+    # Normal sign-ins score nothing, but they show that late-night USB use is new.
+    quiet = [_event(day, EventCategory.LOGIN) for day in range(60)]
+    nights = [
+        _event(day, category, hour=26)
+        for day in (60, 62, 64)
+        for category in (EventCategory.LOGIN, EventCategory.USB_INSERTION)
+    ]
+    detections = InsiderThreatPlugin().detect(quiet + nights, PluginContext())
+    assert [d.rule_id for d in detections] == [EVENT_RISK_RULE]
+    assert _kinds(quiet + nights) == {RiskKind.OFF_HOURS_SIGN_IN: 3, RiskKind.USB_DISK: 3}
 
 
 def test_habits_are_not_risky() -> None:
