@@ -4,209 +4,129 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Private threat log</title>
-<meta name="claude:search" content="Security log demo where everything is encrypted: names, times, activity and threat scores. About 900 simulated computers each send one identical-looking report a day. Viewers step through a month and see a report turn readable only when that person's threat score reaches 70.">
+<meta name="claude:search" content="Table of 1,000 simulated employees shown as random tokens, each with a threat score. A timeline scrolls through 17 months and the scores change. When someone reaches a score of 70, a Detokenize button appears beside their token and reveals the real name.">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#12181a);--ink:light-dark(#172023,#eef2f2);--soft:light-dark(#526066,#a5b2b6);--line:light-dark(#dbe1e3,#2f3d42);--hover:light-dark(#f1f4f4,#1c2629);--top:#26343a;--part:#ffd23f;--hot:light-dark(#c8281b,#ff8176);--hotbg:light-dark(#fdecea,#3a1b19)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#12181a);--ink:light-dark(#172023,#eef2f2);--soft:light-dark(#526066,#a5b2b6);--line:light-dark(#dbe1e3,#2f3d42);--top:#26343a;--part:#ffd23f;--hot:light-dark(#c8281b,#ff8176);--hotbg:light-dark(#fdecea,#3a1b19)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Barlow",system-ui,sans-serif;overflow-x:clip}
-h1,h2,.num{font-family:"Barlow Condensed","Barlow",system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
-h1{font-size:clamp(32px,5vw,46px)}h2{font-size:26px}p{margin:0;max-width:68ch}
-.in{max-width:1240px;margin:auto;padding:22px max(16px,3vw)}
-.top{background:var(--top);color:#eef2f2}.top p{margin-top:8px;color:#cbd5d7}
-.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.5 "Barlow",system-ui,sans-serif}
+h1,.num{font-family:"Barlow Condensed","Barlow",system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:32px}
+.in{width:100%;max-width:1100px;margin:auto;padding:14px max(16px,3vw)}
+.top{background:var(--top);color:#eef2f2}
+.head,.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+.num{font-size:30px;margin-left:auto}
+.bar{margin-top:8px}.bar label{flex:1 1 260px;position:relative}
 button,select,input{font:inherit;min-height:44px;border-radius:6px}
-button{font-weight:600;padding:0 18px;border:0;cursor:pointer;background:#eef2f2;color:#172023}
-button.first{background:var(--part)}
-.bar select,.bar input{padding:0 12px;border:1px solid #71848a;background:#1b262b;color:#eef2f2;color-scheme:dark}
-.bar input{width:180px}
+button{font-weight:600;padding:0 18px;border:0;cursor:pointer;background:var(--part);color:#172023}
+select,input[type=search]{padding:0 12px;border:1px solid #71848a;background:#1b262b;color:#eef2f2;color-scheme:dark}
+input[type=search]{width:170px}
+input[type=range]{width:100%;margin:0;display:block;accent-color:var(--part)}
 :focus-visible{outline:3px solid var(--part);outline-offset:2px}
-input[type=range]{width:100%;margin:8px 0 0;accent-color:var(--part)}
-.now{font-size:28px;margin-left:auto}
-.main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:32px;align-items:start}
-table{border-collapse:collapse;width:100%;table-layout:fixed}
-th{text-align:left;color:var(--soft);font-weight:400;padding:6px 8px}
-td{border-top:1px solid var(--line);padding:8px;overflow-wrap:anywhere}
-th:nth-child(1){width:128px}th:nth-child(2){width:128px}th:nth-child(4){width:170px}
-tbody tr{cursor:pointer}tbody tr:hover,tbody tr.sel{background:var(--hover)}
-tbody tr.hot{background:var(--hotbg)}
-td button{min-height:0;padding:0;background:none;color:inherit;font:15px ui-monospace,monospace;text-align:left}
-.hot td button{font-weight:700;color:var(--hot)}
-.score{display:grid;grid-template-columns:32px 1fr;gap:8px;align-items:center;font-variant-numeric:tabular-nums}
-.score i{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--c,var(--part)) var(--p),var(--line) var(--p))}
-.hot .score{--c:var(--hot);font-weight:700}
-.side{position:sticky;top:16px}
-.side .num.big{font-size:54px;margin-top:12px}
-.side li{padding:6px 0;border-top:1px solid var(--line)}
-ul{list-style:none;margin:12px 0 0;padding:0}.soft{color:var(--soft)}
-#name{overflow-wrap:anywhere}#empty{padding:24px 8px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:32px;border-top:1px solid var(--line)}.two li{padding:7px 0}
-a{color:inherit}
-@media(max-width:900px){.main,.two{grid-template-columns:minmax(0,1fr)}.side{position:static;order:-1}}
-@media(max-width:600px){table{font-size:14px}th,td{padding:8px 5px}th:nth-child(1){width:62px}th:nth-child(2){width:92px}th:nth-child(4){width:62px}td button{font-size:13px}.score{display:block}.score i{display:none}.now{margin-left:0;width:100%}}
-.locked td{color:var(--soft)}.locked td button,.code{font:13px ui-monospace,monospace}
-.code{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.big2{font-size:44px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px}
-#try,#full{background:var(--ink);color:var(--bg);margin-top:12px}
+#scroll{flex:1;overflow:auto;min-height:0}
+table{border-collapse:collapse;width:100%;max-width:1100px;margin:auto;table-layout:fixed}
+th{position:sticky;top:0;z-index:1;background:var(--bg);text-align:left;color:var(--soft);font-weight:400;padding:10px max(16px,1vw);box-shadow:0 1px var(--line)}
+td{border-top:1px solid var(--line);padding:4px max(16px,1vw);height:53px}
+th:first-child{width:52%}
+.user{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.user code{font:16px ui-monospace,monospace}.user b{font-size:18px}
+.user span{color:var(--soft)}
+.score{display:grid;grid-template-columns:36px 1fr;gap:12px;align-items:center;font-variant-numeric:tabular-nums}
+.score i{height:10px;border-radius:5px;background:linear-gradient(90deg,transparent calc(70% - 1px),var(--ink) calc(70% - 1px) calc(70% + 1px),transparent calc(70% + 1px)),linear-gradient(90deg,var(--c,var(--part)) var(--p,0%),var(--line) var(--p,0%))}
+.hot{background:var(--hotbg)}.hot .score{--c:var(--hot);font-weight:700;color:var(--hot)}
+footer{border-top:1px solid var(--line);color:var(--soft);font-size:14px}footer .in{padding-block:8px}
+#none{text-align:center;color:var(--soft);padding:28px}a{color:inherit}
+@media(max-width:600px){.in{padding-block:10px}h1{font-size:26px}.num{font-size:22px}th:first-child{width:60%}.user button{padding:0 12px}input[type=search]{flex:1;width:100px}.bar label{flex-basis:100%;order:-1}footer{font-size:13px}}
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;600&display=swap">
 </head>
 <body>
 <header class="top"><div class="in">
-  <h1>Private threat log</h1>
-  <p>Every computer sends one encrypted report a day. Security cannot read any name, time, activity, or score until that person’s threat score reaches 70.</p>
+  <div class="head"><h1>Private threat log</h1><div class="num" id="date"></div></div>
   <div class="bar">
-    <button class="first" id="next">Next unlock</button>
     <button id="play">Play</button>
+    <label><input type="range" id="time" min="0" aria-label="Timeline"></label>
+    <select id="view" aria-label="Show"><option value="score">Highest score first</option><option value="token">Fixed order</option><option value="crossed">Crossed 70 only</option></select>
     <input id="find" type="search" placeholder="Find a user" aria-label="Find a user">
-    <div class="num now" id="now"></div>
   </div>
-  <input type="range" id="time" min="1" aria-label="Day of the month">
 </div></header>
-<main class="in main">
-  <div>
-    <table>
-      <thead><tr><th>Time</th><th>User</th><th>Activity</th><th>Score</th></tr></thead>
-      <tbody id="rows"></tbody>
-    </table>
-    <p id="more" class="soft" style="padding:14px 8px"></p>
-  </div>
-  <aside class="side">
-    <div class="pair">
-      <div><div class="num big2" id="nlocked"></div><span class="soft">locked</span></div>
-      <div><div class="num big2" id="nopen"></div><span class="soft">unlocked</span></div>
-    </div>
-    <h2 id="name"></h2><p id="why"></p>
-    <button id="full">Show full log</button>
-    <button id="try">Try to open it</button>
-    <p id="result" aria-live="polite" style="margin-top:12px"></p>
-  </aside>
-</main>
-<section class="in two">
-  <div>
-    <h2>How it works</h2>
-    <ul>
-      <li>Each computer compares its user only with that user’s own habits, and works out the score itself.</li>
-      <li>Every report comes with a key. Below a score of 70 the key is random and opens nothing. At 70 it is the real one.</li>
-      <li>All reports are the same size, and computers send one even on days off. Quiet, busy, and risky people look the same, even in a small team.</li>
-      <li>The real key opens that person’s reports for the month. Everyone gets a new token and key each month.</li>
-    </ul>
-  </div>
-  <div>
-    <h2>What to know</h2>
-    <ul>
-      <li>Over all 17 months of data, this rule exposes 1 of 930 ordinary people and identifies 26 of 70 planted thieves.</li>
-      <li>It misses every kind of thief except those who start working at night with a USB disk.</li>
-      <li>Everything depends on the computer being honest. A thief who controls it could send random keys forever. This demo does not handle that.</li>
-      <li>The people are simulated, and this rule was chosen after seeing results on the same data.</li>
-    </ul>
-  </div>
-  <p class="soft">Data: Lindauer (2020), <a href="https://doi.org/10.1184/R1/12841247.v1">Insider Threat Test Dataset</a>, Carnegie Mellon University, CC BY 4.0. Earlier work on unlocking names only under suspicion: <a href="https://doi.org/10.1007/3-540-39945-3_3">Biskup and Flegel (2000)</a>.</p>
-</section>
+<div id="scroll" tabindex="0" aria-label="All users">
+  <table><thead><tr><th>User</th><th>Threat score</th></tr></thead><tbody id="rows"></tbody></table>
+  <p id="none" hidden>No users match.</p>
+</div>
+<footer><div class="in"><span id="count"></span> Names are encrypted, and a key exists here only for people who reach 70. Simulated people: Lindauer (2020), <a href="https://doi.org/10.1184/R1/12841247.v1">CERT Insider Threat Test Dataset</a>, CC BY 4.0.</div></footer>
 <script src="data.js"></script>
 <script>
 {
-const SHOWN = 40, KEY = 16, SEALED = REPORT_SIZE + 16, STEP = SEALED + KEY, $ = id => document.getElementById(id);
-const ACTIONS = ['Signed in', 'Signed in after hours', 'Connected a USB disk'];
-const users = COMPUTERS.map(([token, text]) => ({token, text}));
-const reports = u => u.bytes ??= Uint8Array.from(atob(u.text), c => c.charCodeAt(0));
-const DAYS = atob(users[0].text).length / STEP;
-const hex = b => [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+const LIMIT = 70, START = Date.UTC(2010, 0, 2), $ = id => document.getElementById(id);
+const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+const date = d => new Date(START + d * 864e5).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
 
-// Open one day's report with a key. This throws if the key is wrong.
-async function open(u, day, key) {
-  const start = (day - 1) * STEP, iv = new Uint8Array(12); iv[11] = day;
-  const real = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['decrypt']);
-  const b = new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv}, real, reports(u).subarray(start, start + SEALED)));
-  const rows = [];
-  for (let i = 0; i < Math.min(b[9], (REPORT_SIZE - 10) / 4); i++) {
-    const at = 10 + 4 * i;
-    rows.push({day, minute: b[at] * 256 + b[at + 1], action: b[at + 2] >> 6, count: b[at + 2] & 63, score: b[at + 3]});
-  }
-  return {name: new TextDecoder().decode(b.subarray(0, 7)), scenario: b[7], score: b[8], rows};
-}
-const keyOf = (u, day) => reports(u).subarray(day * STEP - KEY, day * STEP);
-// Try every report with the key it came with, as a security team would.
-async function check(day) {
-  await Promise.all(users.map(async u => {
-    if (u.opened <= day || (u.checked ??= new Set()).has(day)) return;
-    try { await open(u, day, keyOf(u, day)); } catch { u.checked.add(day); return; }
-    const key = keyOf(u, day);
-    u.history = await Promise.all(Array.from({length: DAYS}, (_, i) => open(u, i + 1, key)));
-    u.opened = day;
-  }));
-}
-let today = 1, picked = users[0], timer = 0, busy = false, full = false;
-const isOpen = u => u.opened <= today;
-const date = d => new Date(Date.UTC(2011, 0, d)).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
-const time = r => `${r.day} Jan, ${String(r.minute / 60 | 0).padStart(2, '0')}:${String(r.minute % 60).padStart(2, '0')}`;
-const action = r => r.action === 3 ? `Copied ${r.count} ${r.count > 1 ? 'files' : 'file'} to USB` : ACTIONS[r.action];
-const log = u => u.history.slice(0, today).flatMap(d => d.rows).reverse();
+const users = USERS.map(u => {
+  const scores = bytes(u.scores), first = scores.findIndex(s => s >= LIMIT);
+  const row = document.createElement('tr'), user = document.createElement('div'), score = document.createElement('div');
+  const number = document.createElement('span'), bar = document.createElement('i');
+  user.className = 'user'; score.className = 'score'; score.append(number, bar);
+  row.insertCell().append(user); row.insertCell().append(score);
+  return {...u, scores, crossed: first < 0 ? Infinity : first, row, user, number, bar};
+});
+const DAYS = users[0].scores.length;
+let today = 0, timer = 0;
 
-function row(u, cells, score) {
-  const tr = document.createElement('tr');
-  tr.className = (score === undefined ? 'locked' : 'hot') + (u === picked ? ' sel' : '');
-  tr.onclick = () => { if (u !== picked) full = false; picked = u; draw(); };
-  cells.forEach((text, i) => {
-    const td = tr.insertCell();
-    if (i === 1) { const b = document.createElement('button'); b.textContent = text; td.append(b); }
-    else { td.textContent = text; if (score === undefined && i < 3) td.className = 'code'; }
-  });
-  const td = tr.insertCell();
-  if (score === undefined) td.textContent = 'Locked';
-  else {
-    const s = document.createElement('div'), bar = document.createElement('i');
-    s.className = 'score'; bar.style.setProperty('--p', score + '%'); s.append(String(score), bar); td.append(s);
+async function detokenize(u) {
+  try {
+    const key = await crypto.subtle.importKey('raw', bytes(u.key), 'AES-GCM', false, ['decrypt']);
+    const b = new Uint8Array(await crypto.subtle.decrypt({name: 'AES-GCM', iv: new Uint8Array(12)}, key, bytes(u.name)));
+    u.real = new TextDecoder().decode(b.subarray(0, 7)); u.thief = b[7] > 0;
+  } catch { u.error = true; }
+  drawUser(u);
+}
+// The user cell only changes when someone crosses 70 or is detokenized.
+function drawUser(u) {
+  const crossed = u.crossed <= today, state = crossed ? (u.real || u.error ? 2 : 1) : 0;
+  if (u.state === state) return;
+  u.state = state;
+  const name = document.createElement(state === 2 && u.real ? 'b' : 'code');
+  name.textContent = state === 2 && u.real ? u.real : 'user-' + u.token;
+  u.user.replaceChildren(name);
+  if (state === 1) {
+    const b = document.createElement('button');
+    b.textContent = 'Detokenize'; b.onclick = () => detokenize(u); u.user.append(b);
+  } else if (state === 2) {
+    const s = document.createElement('span');
+    s.textContent = u.error ? 'This browser could not decrypt the name.' : u.thief ? 'Planted thief' : 'Ordinary person, flagged by mistake';
+    u.user.append(s);
   }
-  return tr;
 }
 function draw() {
-  const find = $('find').value.trim().toLowerCase();
-  const match = u => !find || (isOpen(u) ? u.history[0].name : u.token).toLowerCase().includes(find);
-  const opened = users.filter(isOpen), locked = users.filter(u => !isOpen(u)), shown = locked.filter(match);
-  const rows = opened.filter(match).sort((a, b) => b.opened - a.opened || (a === picked ? -1 : 1))
-    .flatMap(u => log(u).slice(0, u !== picked ? 3 : full ? 999 : 6).map(r => row(u, [time(r), u.history[0].name, action(r)], r.score)));
-  $('rows').replaceChildren(...rows, ...shown.slice(0, SHOWN).map(u => {
-    const text = hex(reports(u).subarray((today - 1) * STEP, (today - 1) * STEP + 40));
-    return row(u, [text.slice(0, 12), u.token, text.slice(12)]);
-  }));
-  const left = shown.length - Math.min(SHOWN, shown.length);
-  $('more').textContent = left ? `And ${left} more locked reports from this day.` : rows.length + shown.length ? '' : 'No user matches.';
-  $('now').textContent = date(today); $('time').value = today; $('time').setAttribute('aria-valuetext', date(today));
-  $('nlocked').textContent = locked.length; $('nopen').textContent = opened.length;
-  const o = isOpen(picked), h = picked.history;
-  $('name').textContent = o ? h[0].name : picked.token;
-  $('why').textContent = o ? `Unlocked on ${date(picked.opened)} with a threat score of ${h[picked.opened - 1].score}. ${h[0].scenario ? 'This is a planted thief.' : 'This is an ordinary person, exposed by mistake.'}` : 'Nobody can see who this is, what they did, or how risky they look.';
-  $('try').hidden = o; $('full').hidden = !o; $('full').textContent = full ? 'Show less' : 'Show full log'; $('result').textContent = '';
-}
-async function go(day) {
-  today = day;
-  try { await check(day); } catch { $('result').textContent = 'This browser could not check the keys.'; }
-  if (today === day) draw();
+  const view = $('view').value, find = $('find').value.trim().toLowerCase();
+  for (const u of users) {
+    const s = u.scores[today];
+    drawUser(u);
+    if (u.shown !== s) { u.shown = s; u.number.textContent = s; u.bar.style.setProperty('--p', s + '%'); }
+    u.row.className = s >= LIMIT ? 'hot' : '';
+  }
+  const list = users.filter(u => (view !== 'crossed' || u.crossed <= today) && (!find || ('user-' + u.token + ' ' + (u.state === 2 ? u.real : '')).toLowerCase().includes(find)));
+  if (view !== 'token') list.sort((a, b) => b.scores[today] - a.scores[today] || (a.token < b.token ? -1 : 1));
+  $('rows').replaceChildren(...list.map(u => u.row));
+  $('none').hidden = list.length > 0;
+  $('date').textContent = date(today); $('time').value = today; $('time').setAttribute('aria-valuetext', date(today));
+  $('count').textContent = `${users.length} users, ${users.filter(u => u.crossed <= today).length} have crossed 70 so far.`;
 }
 function stop() { clearInterval(timer); timer = 0; $('play').textContent = 'Play'; }
 $('play').onclick = () => {
   if (timer) return stop();
-  if (today >= DAYS) today = 0;
+  if (today >= DAYS - 1) today = 0;
   $('play').textContent = 'Pause';
-  const tick = async () => { if (busy) return; busy = true; await go(today + 1); busy = false; if (today >= DAYS) stop(); };
-  timer = setInterval(tick, 900); tick();
+  timer = setInterval(() => { today++; draw(); if (today >= DAYS - 1) stop(); }, 350);
 };
-$('next').onclick = async () => {
-  stop(); let day = today;
-  do { day = day % DAYS + 1; await check(day); } while (!users.some(u => u.opened === day) && day !== today);
-  picked = users.find(u => u.opened === day) || picked; today = day; draw();
-};
-$('time').max = DAYS;
-$('time').oninput = async e => { stop(); const day = +e.target.value; today = day; for (let d = 1; d <= day; d++) await check(d); if (today === day) draw(); };
-$('find').oninput = draw;
-$('full').onclick = () => { full = !full; draw(); };
-$('try').onclick = async () => {
-  const u = picked;
-  try { await open(u, today, keyOf(u, today)); $('result').textContent = 'It opened.'; }
-  catch { $('result').textContent = 'Failed. The key that came with this report does not fit, and that is all anyone can learn.'; }
-};
-(async () => { for (let d = 1; d <= 7; d++) await check(d); today = 7; picked = users.find(isOpen) || picked; draw(); })();
+$('time').max = DAYS - 1;
+$('time').oninput = e => { stop(); today = +e.target.value; draw(); };
+$('view').onchange = $('find').oninput = () => { draw(); $('scroll').scrollTop = 0; };
+// Open on a day when somebody has just crossed the limit.
+today = users.map(u => u.crossed).sort((a, b) => a - b)[2];
+draw();
 }
 </script>
 </body>
