@@ -1,4 +1,4 @@
-"""Measure the insider detector on the CERT Insider Threat Test Dataset, release 4.2.
+"""Measure the insider detector on the CERT Insider Threat Test Dataset.
 
 The dataset is synthetic: 1,000 people over 17 months, 70 of them planted insiders.
 Results and download steps are in docs/benchmark.md.
@@ -12,6 +12,16 @@ Rules, fixed before the first run:
   and email logs, so insider days that only show there count as misses.
 - A day's risk uses only that day and earlier ones, as it would in real use.
 - Insider days are the days of the insider's own events in the answer key.
+
+Release 5.2 is the unseen test. These rules were committed before its first run:
+
+- The detector and the identity lock are exactly as they were for release 4.2. The lock
+  uses only the personal habits rule and opens at a risk of 0.7.
+- Release 5.2 logs every file action. Only files written to removable media are used, which
+  is what the file log of release 4.2 contains, and without the folder names it lacks.
+- The lock holds up if it exposes at most 1% of ordinary people and identifies at least half
+  of the scenario 1 insiders on a day when they did something malicious.
+- Whatever the outcome, it is reported, and this release is no longer unseen afterwards.
 """
 
 from __future__ import annotations
@@ -67,6 +77,7 @@ class UserResult:
     user: str
     scan_risk: float
     daily: dict[date, float]
+    lock: dict[date, float]  # risk by the personal habits rule alone
     copies: Counter[date]
 
 
@@ -103,7 +114,10 @@ def load_activity(folder: Path) -> dict[str, list[Row]]:
             for row in csv.DictReader(handle):
                 if log != "file" and (log, row["activity"]) not in _CATEGORIES:
                     continue  # signing out and unplugging are not scored
-                by_user[row["user"]].append((log, row["date"], row["pc"], row.get("filename", "")))
+                if row.get("to_removable_media", "True") != "True":
+                    continue  # release 4.2 has no such column, as every row is a copy to USB
+                name = row.get("filename", "").rpartition("\\")[2]
+                by_user[row["user"]].append((log, row["date"], row["pc"], name))
     return dict(by_user)
 
 
@@ -170,7 +184,8 @@ def evaluate_user(item: tuple[str, list[Row]]) -> UserResult:
     scores = {d.rule_id: plugin.score(d, events, context).value for d in detections}
 
     daily = {event.timestamp.date(): 0.0 for event in events}
-    for day, risk in event_risk_by_day(events).items():
+    lock = event_risk_by_day(events)
+    for day, risk in lock.items():
         daily[day] = max(daily[day], risk)
     for actor, activity in plugin.measure(events).items():
         for signal in plugin.signals:
@@ -183,7 +198,7 @@ def evaluate_user(item: tuple[str, list[Row]]) -> UserResult:
     if abs(highest - max(daily.values(), default=0.0)) > 1e-6:
         raise AssertionError(f"{user}: daily risk {max(daily.values())} is not {highest}")
     copies = Counter(e.timestamp.date() for e in events if e.category is EventCategory.USB_WRITE)
-    return UserResult(user, highest, daily, copies)
+    return UserResult(user, highest, daily, lock, copies)
 
 
 def auc(positive: Iterable[float], negative: Iterable[float]) -> float:
@@ -244,6 +259,12 @@ def summarize(results: list[UserResult], insiders: dict[str, Insider]) -> dict:
             out[str(scenario)] = f"{sum(map(match, group))} of {len(group)}"
         return out
 
+    def lock_opens(result: UserResult) -> bool:
+        return max(result.lock.values(), default=0.0) >= THRESHOLD
+
+    def lock_opens_in_time(result: UserResult) -> bool:
+        return any(result.lock.get(d, 0.0) >= THRESHOLD for d in insiders[result.user].days)
+
     def in_time(result: UserResult) -> bool:
         days = insiders[result.user].days
         return any(result.daily.get(d, 0.0) >= THRESHOLD for d in days)
@@ -277,6 +298,12 @@ def summarize(results: list[UserResult], insiders: dict[str, Insider]) -> dict:
             "auc_by_scenario": {str(s): day_auc(daily, s) for s in scenarios},
             "caught_by_budget": {str(b): caught_by_budget(daily, insiders, b) for b in BUDGETS},
         },
+        "lock": {
+            "insiders_identified": per_scenario(lock_opens),
+            "insiders_identified_in_time": per_scenario(lock_opens_in_time),
+            "ordinary_exposed": f"{sum(map(lock_opens, ordinary))} of {len(ordinary)}",
+            "people_who_never_release_a_piece": sum(not r.lock for r in results),
+        },
         "baseline_files_copied": {
             "auc": day_auc(copies),
             "auc_by_scenario": {str(s): day_auc(copies, s) for s in scenarios},
@@ -286,13 +313,14 @@ def summarize(results: list[UserResult], insiders: dict[str, Insider]) -> dict:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Benchmark SATARK on CERT r4.2")
-    parser.add_argument("folder", type=Path, help="folder with r4.2/ and answers/")
+    parser = argparse.ArgumentParser(description="Benchmark SATARK on CERT")
+    parser.add_argument("folder", type=Path, help="folder with the release and answers/")
+    parser.add_argument("--release", choices=("4.2", "5.2"), default="4.2")
     parser.add_argument("--details", type=Path, help="also write every score to this JSON file")
     args = parser.parse_args()
 
-    insiders = load_answers(args.folder / "answers", "4.2")
-    activity = load_activity(args.folder / "r4.2")
+    insiders = load_answers(args.folder / "answers", args.release)
+    activity = load_activity(args.folder / f"r{args.release}")
     with ProcessPoolExecutor() as pool:
         results = list(pool.map(evaluate_user, activity.items(), chunksize=10))
     if args.details:
@@ -301,6 +329,7 @@ def main() -> None:
                 "user": r.user,
                 "scan_risk": r.scan_risk,
                 "daily": {d.isoformat(): s for d, s in r.daily.items() if s},
+                "lock": {d.isoformat(): s for d, s in r.lock.items()},
                 "copies": {d.isoformat(): n for d, n in r.copies.items()},
             }
             for r in results
