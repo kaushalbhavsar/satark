@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Locked identities</title>
+<meta name="claude:search" content="Interactive demo of an insider threat detector that hides who people are. A wall of about 1,000 locked boxes, one per simulated employee, replays 17 months day by day. Risky actions release pieces of a key, and a box opens only when it has all 70. Viewers play the replay, pick a box, and try to force it open.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#12181a);--ink:light-dark(#172023,#eef2f2);--soft:light-dark(#526066,#a5b2b6);--line:light-dark(#d3dadc,#344247);--wall:#26343a;--door:#a9b7ba;--part:#ffd23f;--open:#ff4b3e;--btn:light-dark(#172023,#eef2f2);--btnink:light-dark(#ffffff,#12181a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Barlow",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Barlow Condensed","Barlow",system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:26px}p{margin:0;max-width:68ch}
+.in{max-width:1240px;margin:auto;padding:24px max(16px,3vw)}
+header p{margin-top:8px;color:var(--soft)}
+.wall{background:var(--wall);color:#eef2f2}
+.main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:28px}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+button{font:inherit;font-weight:600;min-height:44px;padding:0 18px;border:0;border-radius:6px;cursor:pointer;background:#eef2f2;color:#172023}
+button.first{background:var(--part)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--part);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.date{font-size:28px;margin-left:auto}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--part)}
+#grid{display:grid;grid-template-columns:repeat(40,minmax(0,1fr));gap:3px}
+#grid i{display:block;aspect-ratio:1;border-radius:2px;cursor:pointer;background:radial-gradient(circle at 50% 45%,var(--wall) 0 13%,transparent 15%),linear-gradient(0deg,var(--part) var(--p,0%),var(--door) var(--p,0%))}
+#grid i.open{background:var(--open)}
+#grid i.sel{outline:3px solid #fff;outline-offset:1px;position:relative}
+.key{display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:4px;margin:14px 0}
+.key b{aspect-ratio:1;border-radius:50%;border:2px solid #71848a}
+.key b.on{background:var(--part);border-color:var(--part)}
+.side h2{margin-bottom:2px}.side p{color:#cbd5d7}
+.code{font:13px/1.4 ui-monospace,monospace;overflow-wrap:anywhere;color:#a9b7ba;margin:0 0 14px}
+#result{margin-top:12px;min-height:48px}
+#who{color:#fff;font-size:30px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}
+.nums .num{font-size:54px}
+ul{list-style:none;margin:14px 0 0;padding:0}
+#log{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));column-gap:28px}
+#log li{border-top:1px solid var(--line);padding:10px 0}
+#log span,.nums span{color:var(--soft)}
+#log b.bad{color:light-dark(#c41f13,#ff8378)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:32px;border-top:1px solid var(--line)}
+.two li{padding:8px 0}
+a{color:inherit}
+@media(max-width:900px){.main,.two{grid-template-columns:minmax(0,1fr)}.side{order:-1}.key{max-width:420px;grid-template-columns:repeat(18,minmax(0,1fr))}}
+@media(max-width:600px){#grid{grid-template-columns:repeat(25,minmax(0,1fr));gap:2px}.nums{gap:12px}.nums .num{font-size:38px}.nums span{font-size:14px;line-height:1.3;display:block}.date{margin-left:0;width:100%}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;600&display=swap">
+</head>
+<body>
+<header class="in">
+  <h1>Catch the thief without watching everyone</h1>
+  <p>Each box hides one person. Their computer compares them only with their own habits. Unusual, risky days release pieces of a key, and only a full key shows who it is.</p>
+</header>
+<section class="wall"><div class="in">
+  <div class="bar">
+    <button class="first" id="watch">Watch a box open</button>
+    <button id="play">Play</button>
+    <div class="num date" id="date" aria-live="off"></div>
+  </div>
+  <input type="range" id="day" min="0" value="0" aria-label="Day in the replay">
+  <div class="main">
+    <div id="grid" role="img" aria-label="Wall of locked boxes"></div>
+    <div class="side">
+      <h2 id="name">Pick a box</h2>
+      <p id="count"></p>
+      <div class="key" id="key" aria-hidden="true"></div>
+      <p class="code" id="code"></p>
+      <button id="force">Try to open it</button>
+      <div id="result" aria-live="polite"></div>
+    </div>
+  </div>
+</div></section>
+<section class="in">
+  <div class="nums">
+    <div><div class="num" id="n1">0</div><span>people identified so far</span></div>
+    <div><div class="num" id="n2">0</div><span>of them were planted thieves</span></div>
+    <div><div class="num" id="n3">0</div><span>ordinary people exposed by mistake</span></div>
+  </div>
+  <ul id="log"></ul>
+</section>
+<section class="in two">
+  <div>
+    <h2>What is real here</h2>
+    <ul>
+      <li>The encryption. This page holds names only in encrypted form, and your browser opens a box by rebuilding its key.</li>
+      <li>The risk scores. They come from SATARK’s personal habits rule, with its normal settings and alert level. Its activity spike rules are left out, because they would expose 164 more ordinary people.</li>
+      <li>The results. Over all 17 months, 1 of 930 ordinary people is exposed.</li>
+    </ul>
+  </div>
+  <div>
+    <h2>What it cannot do yet</h2>
+    <ul>
+      <li>It misses many thieves. It identifies 26 of 70, all of the kind who start working at night with a USB disk.</li>
+      <li>A thief could stop their computer from sending pieces. This demo does not handle that.</li>
+      <li>Security can see how many pieces a box has, though not whose box it is.</li>
+      <li>The people are simulated, and this lock was chosen after seeing results on the same data.</li>
+    </ul>
+  </div>
+  <p>Every month, each person gets a new box, number, and key. Data: Lindauer (2020), <a href="https://doi.org/10.1184/R1/12841247.v1">Insider Threat Test Dataset</a>, Carnegie Mellon University, CC BY 4.0. The key-splitting idea follows <a href="https://doi.org/10.1007/3-540-39945-3_3">Biskup and Flegel (2000)</a>.</p>
+</section>
+<script src="data.js"></script>
+<script>
+{
+const NEED = 70, $ = id => document.getElementById(id);
+const KINDS = {off_hours_sign_in: 'signed in after hours', usb_disk: 'connected a USB disk', new_usb_disk: 'connected a new USB disk', file_access: 'copied files to USB', confidential_access: 'opened confidential files', confidential_to_usb: 'copied confidential files to USB', usb_program: 'ran a program from USB'};
+const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0));
+
+// Shamir's secret sharing in GF(256): rebuild a key from its pieces.
+const EXP = [], LOG = [];
+for (let i = 0, x = 1; i < 255; i++) { EXP[i] = x; LOG[x] = i; x ^= (x << 1) ^ (x & 128 ? 0x11b : 0); x &= 255; }
+const mul = (a, b) => a && b ? EXP[(LOG[a] + LOG[b]) % 255] : 0;
+const div = (a, b) => a ? EXP[(LOG[a] + 255 - LOG[b]) % 255] : 0;
+function join(pieces, n) {
+  const key = new Uint8Array(16);
+  for (let i = 1; i <= n; i++) {
+    let w = 1;
+    for (let j = 1; j <= n; j++) if (j !== i) w = mul(w, div(j, i ^ j));
+    for (let k = 0; k < 16; k++) key[k] ^= mul(w, pieces[(i - 1) * 16 + k]);
+  }
+  return key;
+}
+async function unlock(box, n) {
+  const key = await crypto.subtle.importKey('raw', join(bytes(box.pieces), n), 'AES-GCM', false, ['decrypt']);
+  const text = await crypto.subtle.decrypt({name: 'AES-GCM', iv: new Uint8Array(12)}, key, bytes(box.box));
+  return JSON.parse(new TextDecoder().decode(text));
+}
+
+const days = [];
+for (let d = new Date(Date.UTC(2010, 0, 2)); d < new Date(Date.UTC(2011, 4, 18)); d.setUTCDate(d.getUTCDate() + 1)) days.push(d.toISOString().slice(0, 10));
+const pretty = d => new Date(d).toLocaleDateString('en-GB', {day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'});
+const held = (box, day) => box.steps.reduce((n, [d, count]) => d <= day ? count : n, 0);
+const people = new Map();   // opened people: name -> what was found
+let now = days.indexOf('2010-07-05'), month = '', picked = null, timer = 0;
+$('day').max = days.length - 1;
+$('key').innerHTML = '<b></b>'.repeat(NEED);
+
+const describe = found => Object.entries(found.e).map(([k, n]) => `${KINDS[k] || k} on ${n} ${n > 1 ? 'days' : 'day'}`).join(', ');
+const verdict = found => found.s ? 'Planted thief' : 'Ordinary person, exposed by mistake';
+
+function showPicked() {
+  const box = picked, day = days[now];
+  if (!box) return;
+  const n = held(box, day);
+  $('name').textContent = `Box ${box.id}`;
+  $('count').textContent = `${n} of ${NEED} key pieces`;
+  [...$('key').children].forEach((b, i) => b.className = i < n ? 'on' : '');
+  $('code').textContent = box.box.slice(0, 96) + '…';
+  $('force').hidden = n >= NEED;
+  $('result').replaceChildren();
+  if (n >= NEED) {
+    const who = document.createElement('div'), why = document.createElement('p');
+    who.className = 'num'; who.id = 'who'; who.textContent = box.found ? box.found.u : 'Opening…';
+    if (box.found) why.textContent = `In two weeks: ${describe(box.found)}. ${verdict(box.found)}.`;
+    $('result').append(who, why);
+  }
+}
+function showLog() {
+  const day = days[now], seen = [...people.values()].filter(p => p.day <= day).sort((a, b) => a.day < b.day ? 1 : -1);
+  const thieves = seen.filter(p => p.found.s).length;
+  $('n1').textContent = seen.length; $('n2').textContent = thieves; $('n3').textContent = seen.length - thieves;
+  $('log').replaceChildren(...seen.map(p => {
+    const li = document.createElement('li'), b = document.createElement('b'), s = document.createElement('span');
+    b.textContent = `${p.found.u}, ${pretty(p.day)}`; b.className = p.found.s ? '' : 'bad';
+    s.textContent = `${verdict(p.found)}: ${describe(p.found)}`;
+    li.append(b, document.createElement('br'), s); return li;
+  }));
+}
+// Open every box whose key is complete by today, and remember the first time per person.
+async function openBoxes(upTo) {
+  const work = [];
+  for (const [m, boxes] of Object.entries(MONTHS)) if (m <= upTo.slice(0, 7)) for (const box of boxes)
+    if (!box.found && held(box, upTo) >= NEED) work.push(unlock(box, NEED).then(found => {
+      box.found = found;
+      const day = box.steps.at(-1)[0], before = people.get(found.u);
+      if (!before || day < before.day) people.set(found.u, {found, day});
+    }));
+  await Promise.all(work);
+}
+async function show() {
+  const day = days[now], boxes = MONTHS[day.slice(0, 7)];
+  if (month !== day.slice(0, 7)) {
+    month = day.slice(0, 7);
+    $('grid').replaceChildren(...boxes.map(() => document.createElement('i')));
+    if (!boxes.includes(picked)) picked = boxes.find(b => b.steps.length) || boxes[0];
+  }
+  [...$('grid').children].forEach((el, i) => {
+    const n = held(boxes[i], day);
+    el.className = (n >= NEED ? 'open' : '') + (boxes[i] === picked ? ' sel' : '');
+    el.style.setProperty('--p', `${100 * n / NEED}%`);
+  });
+  $('date').textContent = pretty(day); $('day').value = now;
+  $('day').setAttribute('aria-valuetext', pretty(day));
+  showPicked();
+  await openBoxes(day);
+  if (day === days[now]) { showPicked(); showLog(); }
+}
+function stop() { clearInterval(timer); timer = 0; $('play').textContent = 'Play'; }
+function start(ms, until = days.length - 1) {
+  stop(); $('play').textContent = 'Pause';
+  timer = setInterval(() => { if (now >= until) return stop(); now++; show(); if (now >= until) stop(); }, ms);
+}
+$('play').onclick = () => { if (timer) return stop(); if (now >= days.length - 1) now = 0; start(160); };
+$('day').oninput = e => { stop(); now = +e.target.value; show(); };
+$('grid').onclick = e => { const i = [...$('grid').children].indexOf(e.target); if (i >= 0) { picked = MONTHS[month][i]; show(); } };
+// Follow the next box that fills up over several days.
+$('watch').onclick = () => {
+  const all = Object.values(MONTHS).flat().filter(b => b.steps.length > 1 && b.steps.at(-1)[1] >= NEED).sort((a, b) => a.steps.at(-1)[0] < b.steps.at(-1)[0] ? -1 : 1);
+  const box = all.find(b => b.steps[0][0] > days[now]) || all[0];
+  const first = days.indexOf(box.steps[0][0]), last = days.indexOf(box.steps.at(-1)[0]);
+  const from = days[first - 1]?.slice(0, 7) === days[first].slice(0, 7) ? first - 1 : first;
+  picked = box; now = from; show(); start(900, last);
+};
+$('force').onclick = async () => {
+  const box = picked, n = held(box, days[now]), p = document.createElement('p');
+  if (!n) p.textContent = 'There is nothing to try. This person has not released a single piece.';
+  else try { await unlock(box, n); p.textContent = 'It opened.'; }
+  catch { p.textContent = `Failed. ${n} pieces make a wrong key, and they give no hint about the right one.`; }
+  if (box === picked) $('result').replaceChildren(p);
+};
+show();
+}
+</script>
+</body>
+</html>

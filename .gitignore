@@ -45,3 +45,4 @@ artifacts/
 
 # Scan reports contain personal data
 satark-report.html
+examples/locked_identities/data.js
