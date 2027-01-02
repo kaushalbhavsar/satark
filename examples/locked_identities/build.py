@@ -6,8 +6,9 @@ Each simulated computer scores its own user against that user's own habits. The 
 a random token and a daily threat score for everyone. Names are encrypted, each with its own
 key. The key is released only when the score reaches 70, SATARK's normal alert level.
 
-``data.js`` holds only what a security team would receive: tokens, scores, encrypted names,
-and the keys of people who reached 70.
+``data.js`` holds only what a security team would receive: tokens, scores, activity, encrypted
+names, and the keys of people who reached 70. The activity leaves out computer and file names,
+which can identify people. Hours and habits can still give someone away to a colleague.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from pathlib import Path
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from satark.core.events import Event, EventCategory
 from satark.plugins.insider.event_risk import (
     MIN_HISTORY_DAYS,
     MIN_POINTS,
@@ -73,14 +75,34 @@ def score_history(
         yield day, score
 
 
+def pack_activity(events: list[Event], kind_of: dict[int, RiskKind]) -> bytes:
+    """Pack events into 4 bytes each: 20 bits of minute, 2 of action, and 10 of count."""
+    rows: list[list[int]] = []
+    for event in sorted(events, key=lambda event: event.timestamp):
+        time = event.timestamp
+        minute = (time.date() - FIRST).days * 1440 + time.hour * 60 + time.minute
+        late = kind_of.get(id(event)) is RiskKind.OFF_HOURS_SIGN_IN
+        action = {
+            EventCategory.LOGIN: int(late),
+            EventCategory.USB_INSERTION: 2,
+            EventCategory.USB_WRITE: 3,
+        }[event.category]
+        if action == 3 and rows and rows[-1][1] == 3 and minute - rows[-1][0] < 60:
+            rows[-1][2] = min(1023, rows[-1][2] + 1)  # one row per burst of copies
+        else:
+            rows.append([minute, action, 1])
+    return b"".join((m << 12 | a << 10 | n).to_bytes(4, "big") for m, a, n in rows)
+
+
 def run_computer(item: tuple[str, list[Row], Insider | None]) -> dict[str, str]:
     """Everything one person's computer does. Only what it returns leaves it."""
     user, rows, insider = item
     events = [to_event(user, row) for row in rows]
     risk = event_risk_by_day(events)
     kinds: defaultdict[date, set[RiskKind]] = defaultdict(set)
-    for item_scored in classify(events):
-        kinds[item_scored.day].add(item_scored.kind)
+    scored = classify(events)
+    for entry in scored:
+        kinds[entry.day].add(entry.kind)
 
     found: dict[date, int] = {}
     for day, score in score_history(active_days(events)[user], kinds):
@@ -105,6 +127,9 @@ def run_computer(item: tuple[str, list[Row], Insider | None]) -> dict[str, str]:
         "token": secrets.token_hex(4),
         "name": b64encode(AESGCM(key).encrypt(bytes(12), name, None)).decode(),
         "scores": b64encode(scores).decode(),
+        "activity": b64encode(
+            pack_activity(events, {id(s.event): s.kind for s in scored})
+        ).decode(),
     }
     if max(scores) >= THRESHOLD:
         computer["key"] = b64encode(key).decode()

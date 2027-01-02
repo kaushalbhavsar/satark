@@ -53,6 +53,26 @@ The dataset is synthetic, and its authors say it contains unrealistically many i
 Results from papers that also use web and email logs, or that train on part of the answers,
 are not directly comparable.
 
+## Hiding names until the evidence is strong
+
+Could security see threat scores without seeing who people are? In this experiment, a name
+stays encrypted until SATARK's personal habits rule reaches its normal alert level of 0.7.
+The [demo](https://github.com/kaushalbhavsar/satark/tree/main/examples/locked_identities)
+shows it. We chose this rule after seeing results on release 4.2, so we fixed the rule and a
+pass mark in public, then ran it once on release 5.2, which has twice as many people and a
+fourth kind of insider.
+
+| | Release 4.2 | Release 5.2, unseen | Pass mark |
+| --- | --- | --- | --- |
+| Ordinary people exposed in 17 months | 1 of 930 (0.1%) | 6 of 1,901 (0.3%) | At most 1% |
+| After-hours USB insiders identified in time | 25 of 30 | 23 of 29 | At least half |
+| All insiders identified at any time | 26 of 70 | 27 of 99 | |
+
+It passed. It still finds only one kind of insider. With all rules on, release 5.2 gives 52 of
+99 insiders flagged in time, but 268 of 1,901 ordinary people are flagged at least once.
+
+Both releases come from the same simulator, so this is not evidence from a real workplace.
+
 ## What the benchmark changed
 
 The first run flagged only 1 of 30 insiders in scenario 1 in time. It exposed a bug: a
@@ -60,7 +80,7 @@ person's history left out days on which nothing was scored, so people with a qui
 were never assessed. Counting every active day, as documented, raised that to 25 of 30 and
 added one ordinary person to the false alarms. Scenarios 2 and 3 did not change.
 
-Any tuning from here should be measured on a different release, because this one is no
+Any tuning from here should be measured on other data, because releases 4.2 and 5.2 are no
 longer unseen.
 
 ## Run it yourself
@@ -73,6 +93,8 @@ tar xjf answers.tar.bz2 -C cert
 tar xjf r4.2.tar.bz2 -C cert r4.2/logon.csv r4.2/device.csv r4.2/file.csv
 uv run python benchmarks/cert.py cert
 ```
+
+For release 5.2, extract the same three files from `r5.2.tar.bz2` and add `--release 5.2`.
 
 Dataset: Lindauer, Brian (2020). *Insider Threat Test Dataset*. Carnegie Mellon University.
 [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
