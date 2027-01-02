@@ -36,6 +36,7 @@ input[type=range]{width:100%;margin:0;display:block;accent-color:var(--part)}
 #log h3{position:sticky;top:0;background:var(--bg);display:flex;justify-content:space-between;font-size:15px;margin:0;padding:10px 0 4px;border-bottom:1px solid var(--line)}
 #log h3 span{font-weight:400;color:var(--soft)}#log h3 .high{color:var(--hot);font-weight:700}
 #log p{display:grid;grid-template-columns:56px 1fr;margin:0;padding:5px 0;font-variant-numeric:tabular-nums}
+#log code{display:block;font:13px ui-monospace,monospace;color:var(--soft)}
 #log .late{color:var(--hot);font-weight:600}
 #more{margin:12px 0 20px}
 table{border-collapse:collapse;width:100%;max-width:1100px;margin:auto;table-layout:fixed}
@@ -76,7 +77,7 @@ footer{border-top:1px solid var(--line);color:var(--soft);font-size:14px}footer 
   <div id="log" tabindex="0" aria-label="Activity"></div>
 </aside>
 </div>
-<footer><div class="in"><span id="count"></span> Names are encrypted, and a key exists here only for people who reach 70. Simulated people: Lindauer (2020), <a href="https://doi.org/10.1184/R1/12841247.v1">CERT Insider Threat Test Dataset</a>, CC BY 4.0.</div></footer>
+<footer><div class="in"><span id="count"></span> User, computer, and file names were tokenized before SATARK analyzed anything. A key to a name exists here only for people who reach 70. Simulated people: Lindauer (2020), <a href="https://doi.org/10.1184/R1/12841247.v1">CERT Insider Threat Test Dataset</a>, CC BY 4.0.</div></footer>
 <script src="data.js"></script>
 <script>
 {
@@ -90,7 +91,7 @@ const users = USERS.map(u => {
   const number = document.createElement('span'), bar = document.createElement('i');
   user.className = 'user'; score.className = 'score'; score.append(number, bar);
   row.insertCell().append(user); row.insertCell().append(score);
-  return {...u, scores, crossed: first < 0 ? Infinity : first, row, user, number, bar};
+  return {...u, token: u.token.slice(0, 13), scores, crossed: first < 0 ? Infinity : first, row, user, number, bar};
 });
 const DAYS = users[0].scores.length;
 let today = 0, timer = 0, picked = null, limit = 150;
@@ -110,7 +111,7 @@ function drawUser(u) {
   u.state = state;
   fillUser(u, u.user, state);
 }
-const label = u => u.state === 2 && u.real ? u.real : 'user-' + u.token;
+const label = u => u.state === 2 && u.real ? u.real : u.token;
 function fillUser(u, box, state) {
   const name = document.createElement('button');
   name.className = 'id' + (state === 2 && u.real ? ' real' : ''); name.textContent = label(u);
@@ -138,16 +139,17 @@ function drawPanel() {
   $('chart').innerHTML = `<path d="M0 ${y(0)}H${w}" stroke="var(--line)"/><path d="M0 ${y(70)}H${w}" stroke="var(--hot)" stroke-dasharray="4 4"/><text x="0" y="${y(70) - 6}" fill="var(--hot)" font-size="13">70</text><path d="${path}H${x(today)}" fill="none" stroke="var(--ink)" stroke-width="2"/><circle cx="${x(today)}" cy="${y(u.scores[today])}" r="4" fill="var(--ink)"/>`;
   // Activity up to today, newest first.
   const view = new DataView((u.data ??= bytes(u.activity)).buffer), out = [];
-  let i = view.byteLength / 4 - 1, shown = 0, last = -1;
-  while (i >= 0 && (view.getUint32(i * 4) >>> 12) / 1440 >= today + 1) i--;
+  let i = view.byteLength / 5 - 1, shown = 0, last = -1;
+  while (i >= 0 && (view.getUint32(i * 5) >>> 12) / 1440 >= today + 1) i--;
   for (; i >= 0 && shown < limit; i--, shown++) {
-    const v = view.getUint32(i * 4), minute = v >>> 12, kind = v >> 10 & 3, n = v & 1023, day = minute / 1440 | 0;
+    const v = view.getUint32(i * 5), minute = v >>> 12, kind = v >> 10 & 3, n = v & 1023, day = minute / 1440 | 0, place = u.computers[view.getUint8(i * 5 + 4)].slice(0, 17);
     if (day !== last) {
       const t = el('h3', date(day)), s = u.scores[day];
       t.append(el('span', `Score ${s}`, s >= LIMIT ? 'high' : '')); out.push(t); last = day;
     }
     const p = document.createElement('p'), m = minute % 1440;
     p.append(el('span', `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`), el('span', kind === 3 ? `Copied ${n} ${n > 1 ? 'files' : 'file'} to USB` : ACTIONS[kind], kind === 1 ? 'late' : ''));
+    p.lastChild.append(el('code', place));
     out.push(p);
   }
   if (!out.length) out.push(el('p', 'Nothing yet.'));
@@ -163,7 +165,7 @@ function draw() {
     if (u.shown !== s) { u.shown = s; u.number.textContent = s; u.bar.style.setProperty('--p', s + '%'); }
     u.row.className = (s >= LIMIT ? 'hot' : '') + (u === picked ? ' sel' : '');
   }
-  const list = users.filter(u => (view !== 'crossed' || u.crossed <= today) && (!find || ('user-' + u.token + ' ' + (u.state === 2 ? u.real : '')).toLowerCase().includes(find)));
+  const list = users.filter(u => (view !== 'crossed' || u.crossed <= today) && (!find || (u.token + ' ' + (u.state === 2 ? u.real : '')).toLowerCase().includes(find)));
   if (view !== 'token') list.sort((a, b) => b.scores[today] - a.scores[today] || (a.token < b.token ? -1 : 1));
   $('rows').replaceChildren(...list.map(u => u.row));
   $('none').hidden = list.length > 0;

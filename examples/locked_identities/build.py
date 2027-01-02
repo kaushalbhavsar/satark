@@ -2,13 +2,17 @@
 
     uv run --with cryptography python examples/locked_identities/build.py CERT_FOLDER
 
-Each simulated computer scores its own user against that user's own habits. The table shows
-a random token and a daily threat score for everyone. Names are encrypted, each with its own
-key. The key is released only when the score reaches 70, SATARK's normal alert level.
+There are three parts, and only the first knows any names:
+
+1. The gateway replaces user, computer, and file names with tokens. A product such as
+   Protegrity would do this. Here it is ``satark.privacy`` plus an encrypted name per user.
+2. The analyzer reads only tokenized events, and scores people against their own habits.
+3. The gateway releases the key to a name only if the analyzer's score reached 70, SATARK's
+   normal alert level.
 
 ``data.js`` holds only what a security team would receive: tokens, scores, activity, encrypted
-names, and the keys of people who reached 70. The activity leaves out computer and file names,
-which can identify people. Hours and habits can still give someone away to a colleague.
+names, and the keys of people who reached 70. Computer names appear as tokens, and file
+names are left out. Hours and habits can still give someone away to a colleague.
 """
 
 from __future__ import annotations
@@ -17,13 +21,14 @@ import argparse
 import json
 import secrets
 import sys
-from base64 import b64encode
+from base64 import b64decode, b64encode
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterator
 from concurrent.futures import ProcessPoolExecutor
 from datetime import date, timedelta
 from math import sqrt
 from pathlib import Path
+from typing import Any
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -39,6 +44,7 @@ from satark.plugins.insider.event_risk import (
     classify,
     event_risk,
 )
+from satark.privacy import EventTokenizer, keyed_tokens
 
 sys.path.insert(0, str(Path(__file__).parents[2] / "benchmarks"))
 from cert import Insider, Row, event_risk_by_day, load_activity, load_answers, to_event
@@ -75,8 +81,8 @@ def score_history(
         yield day, score
 
 
-def pack_activity(events: list[Event], kind_of: dict[int, RiskKind]) -> bytes:
-    """Pack events into 4 bytes each: 20 bits of minute, 2 of action, and 10 of count."""
+def pack_activity(events: list[Event], kind_of: dict[int, RiskKind], computers: list[str]) -> bytes:
+    """Pack events into 5 bytes: 20 bits of minute, 2 of action, 10 of count, 8 of computer."""
     rows: list[list[int]] = []
     for event in sorted(events, key=lambda event: event.timestamp):
         time = event.timestamp
@@ -87,17 +93,23 @@ def pack_activity(events: list[Event], kind_of: dict[int, RiskKind]) -> bytes:
             EventCategory.USB_INSERTION: 2,
             EventCategory.USB_WRITE: 3,
         }[event.category]
-        if action == 3 and rows and rows[-1][1] == 3 and minute - rows[-1][0] < 60:
+        place = computers.index(event.host or "")
+        if (
+            action == 3
+            and rows
+            and rows[-1][1] == 3
+            and rows[-1][3] == place
+            and minute - rows[-1][0] < 60
+        ):
             rows[-1][2] = min(1023, rows[-1][2] + 1)  # one row per burst of copies
         else:
-            rows.append([minute, action, 1])
-    return b"".join((m << 12 | a << 10 | n).to_bytes(4, "big") for m, a, n in rows)
+            rows.append([minute, action, 1, place])
+    return b"".join((m << 20 | a << 18 | n << 8 | c).to_bytes(5, "big") for m, a, n, c in rows)
 
 
-def run_computer(item: tuple[str, list[Row], Insider | None]) -> dict[str, str]:
-    """Everything one person's computer does. Only what it returns leaves it."""
-    user, rows, insider = item
-    events = [to_event(user, row) for row in rows]
+def analyze(events: list[Event]) -> dict[str, Any]:
+    """Score one tokenized user for every day. No name ever reaches this function."""
+    user = events[0].actor or ""
     risk = event_risk_by_day(events)
     kinds: defaultdict[date, set[RiskKind]] = defaultdict(set)
     scored = classify(events)
@@ -120,20 +132,29 @@ def run_computer(item: tuple[str, list[Row], Insider | None]) -> dict[str, str]:
         # Days off keep the last score until nothing recent is left to score.
         scores.append(found.get(last, 0) if (day - last).days < WINDOW_DAYS else 0)
 
+    # Most used first. Nobody in this dataset uses more than 255 computers.
+    computers = [host for host, _ in Counter(e.host or "" for e in events).most_common()]
+    activity = pack_activity(events, {id(s.event): s.kind for s in scored}, computers)
+    return {
+        "token": user,
+        "scores": b64encode(scores).decode(),
+        "computers": computers,
+        "activity": b64encode(activity).decode(),
+    }
+
+
+def protect(item: tuple[bytes, str, list[Row], Insider | None]) -> dict[str, Any]:
+    """The gateway: tokenize, have the result analyzed, and release a key if it may."""
+    secret, user, rows, insider = item
+    tokenize = EventTokenizer(keyed_tokens(secret))
+    result = analyze([tokenize(to_event(user, row)) for row in rows])
     # The answer key's scenario, or 0, is here only to judge the demo.
     name = user.encode() + bytes([insider.scenario if insider else 0])
     key = AESGCM.generate_key(128)  # encrypts only this name, so a fixed nonce is safe
-    computer = {
-        "token": secrets.token_hex(4),
-        "name": b64encode(AESGCM(key).encrypt(bytes(12), name, None)).decode(),
-        "scores": b64encode(scores).decode(),
-        "activity": b64encode(
-            pack_activity(events, {id(s.event): s.kind for s in scored})
-        ).decode(),
-    }
-    if max(scores) >= THRESHOLD:
-        computer["key"] = b64encode(key).decode()
-    return computer
+    result["name"] = b64encode(AESGCM(key).encrypt(bytes(12), name, None)).decode()
+    if max(b64decode(result["scores"])) >= THRESHOLD:
+        result["key"] = b64encode(key).decode()
+    return result
 
 
 def main() -> None:
@@ -143,9 +164,11 @@ def main() -> None:
     args = parser.parse_args()
 
     insiders = load_answers(args.folder / "answers", "4.2")
-    work = [(u, rows, insiders.get(u)) for u, rows in load_activity(args.folder / "r4.2").items()]
+    secret = secrets.token_bytes(32)  # thrown away afterwards
+    people = load_activity(args.folder / "r4.2")
+    work = [(secret, user, rows, insiders.get(user)) for user, rows in people.items()]
     with ProcessPoolExecutor() as pool:
-        users = sorted(pool.map(run_computer, work, chunksize=10), key=lambda u: u["token"])
+        users = sorted(pool.map(protect, work, chunksize=10), key=lambda u: u["token"])
     text = json.dumps(users, separators=(",", ":"))
     args.output.write_text(f"const USERS = {text};\n", encoding="utf-8")
     print(f"{len(users)} users, {sum('key' in u for u in users)} reached {THRESHOLD}")

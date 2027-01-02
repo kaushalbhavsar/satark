@@ -40,6 +40,7 @@ nav:
   - Scanning logs: scan.md
   - Synthetic data: synthetic-data.md
   - CERT benchmark: benchmark.md
+  - Private analysis: privacy.md
   - Data onboarding: data-onboarding.md
   - Log ingestion: ingestion.md
   - Time series: time-series.md
